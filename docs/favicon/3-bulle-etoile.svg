@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Proposition 3 : bulle pleine + éclat — chat + role play -->
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="#0d0f13" stroke="#2a2d34" stroke-width="2"/>
+  <path d="M 14 12 H 46 A 6 6 0 0 1 52 18 V 36 A 6 6 0 0 1 46 42 H 24 L 14 50 V 42 A 6 6 0 0 1 8 36 V 18 A 6 6 0 0 1 14 12 Z"
+        fill="#4c8dff"/>
+  <path d="M 48 10 Q 48 22 60 22 Q 48 22 48 34 Q 48 22 36 22 Q 48 22 48 10 Z"
+        fill="#ffffff" stroke="#0d0f13" stroke-width="3" stroke-linejoin="round"/>
+</svg>

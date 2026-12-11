@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Proposition 2 : bulle de dialogue + arborescence "└──" — conversations en arbre -->
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="#0d0f13" stroke="#2a2d34" stroke-width="2"/>
+  <path d="M 14 14 H 50 A 6 6 0 0 1 56 20 V 38 A 6 6 0 0 1 50 44 H 26 L 16 52 V 44 H 14 A 6 6 0 0 1 8 38 V 20 A 6 6 0 0 1 14 14 Z"
+        fill="#101216" stroke="#4c8dff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M 26 22 V 30 H 36" fill="none" stroke="#4c8dff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="41" cy="30" r="3" fill="#4c8dff"/>
+</svg>

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>chat-local — propositions de favicon</title>
+    <style>
+      :root {
+        --bg: #07080a;
+        --panel: #101216;
+        --border: #2a2d34;
+        --text: #e8eaed;
+        --muted: #8b909a;
+        --accent: #4c8dff;
+      }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, sans-serif;
+        padding: 32px;
+      }
+      h1 {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 16px;
+        font-weight: 500;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      h1 b { color: var(--text); font-weight: 500; }
+      p.hint { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px;
+      }
+      .card h2 {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--accent);
+        margin-bottom: 16px;
+      }
+      .row { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+      .row .label {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 11px;
+        color: var(--muted);
+        width: 84px;
+        flex-shrink: 0;
+      }
+      .light {
+        background: #f5f6f8;
+        border-radius: 6px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .dark {
+        background: #0d0f13;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      img { display: block; image-rendering: auto; }
+      /* fausse barre d'onglets */
+      .tabs {
+        display: flex;
+        gap: 4px;
+        background: #1b1d23;
+        border-radius: 8px 8px 0 0;
+        padding: 6px 6px 0;
+        margin-top: 4px;
+      }
+      .tab {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #2a2d34;
+        border-radius: 6px 6px 0 0;
+        padding: 7px 12px;
+        font-size: 12px;
+        color: var(--text);
+        max-width: 190px;
+      }
+      .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tab.idle { background: transparent; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <h1>chat-local/ <b>propositions de favicon</b></h1>
+    <p class="hint">
+      └── ouvre ce fichier dans un onglet pour voir le rendu réel dans la barre
+      d'onglets du navigateur. Trois propositions, affichées en 16, 32 et 64 px,
+      sur fond sombre (comme l'app) et sur fond clair (onglets clairs du navigateur).
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. prompt terminal &gt;_</h2>
+        <div class="row">
+          <span class="label">sombre</span>
+          <div class="dark">
+            <img src="1-prompt-terminal.svg" width="64" height="64" alt="" />
+            <img src="1-prompt-terminal.svg" width="32" height="32" alt="" />
+            <img src="1-prompt-terminal.svg" width="16" height="16" alt="" />
+          </div>
+        </div>
+        <div class="row">
+          <span class="label">clair</span>
+          <div class="light">
+            <img src="1-prompt-terminal.svg" width="64" height="64" alt="" />
+            <img src="1-prompt-terminal.svg" width="32" height="32" alt="" />
+            <img src="1-prompt-terminal.svg" width="16" height="16" alt="" />
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><img src="1-prompt-terminal.svg" width="16" height="16" alt="" /><span>chat-local</span></div>
+          <div class="tab idle"><span>autre onglet</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. bulle + arborescence └──</h2>
+        <div class="row">
+          <span class="label">sombre</span>
+          <div class="dark">
+            <img src="2-bulle-arbre.svg" width="64" height="64" alt="" />
+            <img src="2-bulle-arbre.svg" width="32" height="32" alt="" />
+            <img src="2-bulle-arbre.svg" width="16" height="16" alt="" />
+          </div>
+        </div>
+        <div class="row">
+          <span class="label">clair</span>
+          <div class="light">
+            <img src="2-bulle-arbre.svg" width="64" height="64" alt="" />
+            <img src="2-bulle-arbre.svg" width="32" height="32" alt="" />
+            <img src="2-bulle-arbre.svg" width="16" height="16" alt="" />
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><img src="2-bulle-arbre.svg" width="16" height="16" alt="" /><span>chat-local</span></div>
+          <div class="tab idle"><span>autre onglet</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. bulle + étoile</h2>
+        <div class="row">
+          <span class="label">sombre</span>
+          <div class="dark">
+            <img src="3-bulle-etoile.svg" width="64" height="64" alt="" />
+            <img src="3-bulle-etoile.svg" width="32" height="32" alt="" />
+            <img src="3-bulle-etoile.svg" width="16" height="16" alt="" />
+          </div>
+        </div>
+        <div class="row">
+          <span class="label">clair</span>
+          <div class="light">
+            <img src="3-bulle-etoile.svg" width="64" height="64" alt="" />
+            <img src="3-bulle-etoile.svg" width="32" height="32" alt="" />
+            <img src="3-bulle-etoile.svg" width="16" height="16" alt="" />
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><img src="3-bulle-etoile.svg" width="16" height="16" alt="" /><span>chat-local</span></div>
+          <div class="tab idle"><span>autre onglet</span></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
