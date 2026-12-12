@@ -9,6 +9,8 @@ interface ToolsSidebarProps {
   tools: ToolDTO[] | null;
   /** Statut du modèle (`null` = première vérification en cours). */
   modelOnline: boolean | null;
+  /** Outil affiché (`/outils/<id>`), surligné dans la liste ; `null` = liste. */
+  activeToolId: string | null;
   /** Tiroir ouvert (uniquement pertinent sous 768 px). */
   open: boolean;
   onClose: () => void;
@@ -22,15 +24,13 @@ const iconButton =
  * Barre latérale du mode outils : même coque que les barres de chat et de
  * role play (tiroir sous 768 px, statut du modèle, utilisateur/déconnexion),
  * avec le sélecteur `chat/` `roleplay/` `outils/` et le label `outils/`.
- * Liste des outils **activés** : chaque entrée fait défiler la page vers la
- * section de l'outil correspondant.
+ * Liste des outils **activés** : chaque entrée mène à la page dédiée de
+ * l'outil (`/outils/<id>`).
  */
-export function ToolsSidebar({ user, tools, modelOnline, open, onClose, onLogout }: ToolsSidebarProps) {
-  /** Défilement vers la section d'un outil (puis fermeture du tiroir). */
+export function ToolsSidebar({ user, tools, modelOnline, activeToolId, open, onClose, onLogout }: ToolsSidebarProps) {
+  /** Ouvre la page dédiée d'un outil (puis ferme le tiroir). */
   const goToTool = (id: string): void => {
-    document
-      .getElementById(`outil-${id}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    navigate(`/outils/${id}`);
     onClose();
   };
 
@@ -83,7 +83,11 @@ export function ToolsSidebar({ user, tools, modelOnline, open, onClose, onLogout
                     type="button"
                     onClick={() => goToTool(tool.id)}
                     title={tool.description}
-                    className="w-full truncate rounded-[3px] px-2 py-1.5 text-left font-mono text-xs text-muted hover:bg-raised hover:text-accent"
+                    className={`w-full truncate rounded-[3px] px-2 py-1.5 text-left font-mono text-xs hover:bg-raised hover:text-accent ${
+                      activeToolId === tool.id
+                        ? "bg-raised text-accent"
+                        : "text-muted"
+                    }`}
                   >
                     └── {tool.label}
                   </button>

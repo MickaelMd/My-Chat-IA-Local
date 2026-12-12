@@ -8,9 +8,11 @@
 
 import type { ComponentType } from "react";
 import { ImageConverterTool } from "./converter/ImageConverterTool";
+import { PdfConverterTool } from "./pdf-converter/PdfConverterTool";
 
 const TOOL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   "image-converter": ImageConverterTool,
+  "image-to-pdf": PdfConverterTool,
 };
 
 /** Composant associé à un identifiant d'outil (`null` s'il n'existe pas). */

@@ -1,15 +1,114 @@
 # PROGRESS.md
 
-Projet : **toutes les phases (01 → 15) sont terminées** — chat, role play,
-administration, page **outils/** avec son socle d'activation admin et le
+Projet : **phases 01 → 16 terminées** (phase 17 à venir) — chat, role play,
+administration, page **outils/** avec son socle d'activation admin, le
 **convertisseur d'image complet** (serveur phase 13, client phase 14, ZIP
-navigateur + registre phase 15), plus la page paramètres, la recherche dans
-les conversations, la jauge de contexte (post-phase 07), les correctifs
+navigateur + registre phase 15) et le **convertisseur images → PDF phase 16**
+(100 % navigateur, aucune route serveur), plus la page paramètres, la recherche
+dans les conversations, la jauge de contexte (post-phase 07), les correctifs
 post-phase 11 (persona affiché « par défaut », édition en place des messages
 de l'assistant **réservée au role play**, envoi « continue » à vide en RP,
 *actions* de l'utilisateur rendues en italique gris en RP), le favicon et le
 glisser-déposer d'images dans toute la fenêtre (post-phase 06) — restent les
 vérifications humaines listées dans « Reste ».
+
+## Fait — page `/outils/` : liste + page par outil (demande utilisateur)
+
+La page `/outils` n'affiche plus **tous les outils à la suite** : elle devient
+une **liste** (une carte par outil activé : label, description, mention
+« bientôt disponible » si pas de composant client), et chaque outil a sa
+**page dédiée** :
+
+- Routage : `/outils` = liste (`ToolListView.tsx`), `/outils/<id>` = page de
+  l'outil (`ToolDetailView.tsx`), dans `client/src/pages/tools/`. Le helper
+  `toolIdFromPath` est ajouté à `router.ts`. La coque (barre latérale, tiroir
+  mobile) et le chargement des outils activés (`GET /api/tools`) restent dans
+  `ToolsPage.tsx`, qui aiguille selon le chemin.
+- Page dédiée : lien de retour `← outils/`, puis le composant de l'outil —
+  **sans titre dupliqué** (chaque outil affiche le sien dans son en-tête).
+  Un outil **désactivé ou inconnu** donne « outil introuvable » (cohérent
+  avec « comme s'il n'existait pas »).
+- Barre latérale : chaque entrée **navigue** vers `/outils/<id>` (au lieu de
+  défiler vers une ancre) et l'outil affiché est **surligné** (nouvelle prop
+  `activeToolId`).
+- Vérifié : `npm run typecheck` et `npm test` passent (234 tests).
+
+## Fait — phase 16 : convertisseur images → PDF (PHASE A)
+
+Nouvel outil `image-to-pdf` : assembler des images en PDF, **entièrement
+local** — aucune route serveur, aucune image envoyée, rien de conservé.
+Interface dans `client/src/tools/pdf-converter/` (17 fichiers, tous < 250
+lignes), mise en page dans `shared/src/pdf-layout.ts`.
+
+- **Fonction pure unique de mise en page** (`shared/src/pdf-layout.ts`,
+  exportée par `index.ts`) : `computeImageLayout(image, settings)` renvoie la
+  page (formats A3/A4/A5/Letter/Legal/« taille de l'image », orientation
+  portrait/paysage/auto), le rectangle dessiné en **points PDF** (marges en mm
+  converties) et les **pixels cibles** de rééchantillonnage. Testée par le
+  workspace serveur (`server/src/pdf-layout.test.ts`, 18 tests, précédent
+  établi `tree.test.ts`). **Elle sert à la fois à la prévisualisation et à la
+  génération du PDF** : l'aperçu correspond au PDF final. « Taille réelle » =
+  pixels → points à 96 dpi (convention navigateur).
+- **Génération `pdf-lib`** (`pdf-build.ts`) : même code pour le poids estimé
+  et le téléchargement ; fond de page dessiné, images intégrées telles quelles
+  (JPEG/PNG à la résolution d'origine) ou **réencodées via canvas** aux pixels
+  cibles (JPEG à la qualité réglée, PNG si transparence détectée) ; cache
+  d'intégration par image + pixels cibles.
+- **Ajout des images (3 façons)** : collage Ctrl/Cmd+V, glisser-déposer de
+  fichiers (calque `déposer/` identique au convertisseur), sélecteur
+  (`multiple`, `accept="image/*"`). Limites et validations réutilisées
+  (`converter/add-files.ts` : 50 fichiers, 25 Mo) ; **format illisible par le
+  navigateur (HEIC…) → message clair par fichier**, les autres passent. Chaque
+  image crée sa page. Décodage `createImageBitmap` (`images.ts`).
+- **Pages** : feuilles au bon format (ratio CSS, fond réglable) avec images
+  positionnées d'après la fonction pure ; colonne de **miniatures**
+  (`Thumbnails.tsx`, réordonnables par glisser-déposer, clic = défilement vers
+  la feuille) ; boutons ajouter une page vide / supprimer / dupliquer par
+  page ; « Nouvelle page » est aussi **cible de dépôt** d'une image.
+- **Placement des images** : quatre modes (ajuster, remplir, taille réelle,
+  personnalisée), **déplacement à la souris avec suivi en direct** (dnd-kit +
+  `DragOverlay` : l'image suit le curseur ; même page → décalage
+  en points via l'échelle mesurée de la feuille, autre page → déplacement),
+  **redimensionnement par quatre poignées** (proportions verrouillées par
+  défaut, case pour les déverrouiller ; redimensionner hors mode «
+  personnalisée » bascule en mode personnalisée, coin opposé fixe), curseur de
+  taille en pourcentage, boutons d'alignement (centré, haut, bas, gauche,
+  droite). Poignées = frères du corps draggable (leur `pointerdown` ne
+  déclenche jamais un glisser dnd-kit). *Correctif post-phase 16* : le
+  `pointerdown` de l'image écrasait l'activateur dnd-kit (impossible de
+  déplacer une image) — suppression de l'écrasement, sélection au clic,
+  désélection au clic sur le fond de la page uniquement, et `DragOverlay`
+  (`DragPreview.tsx`) pour le suivi en direct du curseur.
+- **Réglages du document** (`SettingsPanel.tsx`) : format, orientation, marges
+  (préréglages + saisie mm), couleur de fond, nom du fichier ; groupe
+  **« alléger le pdf/ »** comme le panneau qualité de l'outil d'image :
+  résolution maximale (72/150/300 dpi ou originale), qualité JPEG (1–100),
+  préréglages « impression » (300/90), « équilibré » (150/80), « allégé »
+  (72/60). Sous 1024 px, les réglages passent dans un **tiroir**
+  (`SettingsDrawer.tsx`). Le panneau est placé **à gauche** (colonne 280 px,
+  comme le convertisseur d'image) et l'aperçu des pages est **plus large**
+  (feuille jusqu'à 760 px ; elle remplit la colonne disponible).
+- **Poids estimé** (`estimate.ts`) : génération **réelle** du PDF en mémoire,
+  debounce **500 ms** aux changements de qualité/résolution/mise en page,
+  indicateur « calcul… », affichage « ≈ 1,2 Mo ». Aucun téléchargement
+  automatique.
+- **Téléchargement uniquement au clic** : « Télécharger le PDF » (actif s'il y
+  a au moins une image), `<a download>` programmatique (`downloadBlob`
+  réutilisé), nom `pdfFileName(fileName)` (extension normalisée, testée).
+- **État 100 % en mémoire** : pages, images (URLs de prévisualisation
+  révoquées au retrait), réglages — un rechargement repart de zéro.
+  Transformations du document en **fonctions pures** (`document-actions.ts`).
+- **Intégration** : registre serveur `KNOWN_TOOLS` (id `image-to-pdf`,
+  désactivé par défaut — activation admin classique) et registre client
+  (`client/src/tools/registry.tsx`). **Aucune route `/api/tools/image-to-pdf/*`**.
+- **Dépendances ajoutées côté client uniquement** (autorisées) : `pdf-lib`,
+  `@dnd-kit/core`, `@dnd-kit/sortable` (`@dnd-kit/utilities` volontairement
+  non utilisé — transformation CSS écrite à la main).
+- Documentation : `AGENTS.md` mis à jour en amont (section « Convertisseur
+  images → PDF — règle *aucun serveur, jamais* »), phases 16/17 écrites dans
+  `docs/phases/`.
+- Vérifié : `npm run typecheck` ✓, `npm test` **234/234** ✓,
+  `npm run build` ✓.
 
 ## Fait — phase 15 : convertisseur d'image (ZIP, registre, finitions)
 
@@ -1108,6 +1207,21 @@ touchée.
       clic défile vers l'outil ; désactiver l'outil dans `/admin` → il
       disparaît de la sidebar et de la page. Vérifier aussi l'interrupteur
       admin dans les deux états (rond bien dans le bouton).
+    - Phase 16 (convertisseur images → PDF) : activer « convertisseur images →
+      PDF » depuis `/admin` → section « outils/ », puis dans `/outils` :
+      ajouter des images par **collage**, **glisser-déposer** et **sélecteur**
+      (chaque image crée sa page) ; un fichier illisible (ex. `.heic`) affiche
+      un message clair sans bloquer les autres. Vérifier dans l'onglet réseau
+      qu'**aucune image ni aucun PDF ne transite par le serveur**. Réordonner
+      les pages par les miniatures ; déplacer une image d'une page à l'autre ;
+      déposer une image sur « Nouvelle page » ; redimensionner par les poignées
+      (proportions verrouillées, case à cocher) ; aligner ; changer format,
+      orientation, marges, fond. Changer résolution/qualité → « calcul… » puis
+      « ≈ poids » (~500 ms) ; préréglages « impression / équilibré / allégé ».
+      « Télécharger le PDF » désactivé sans image, actif sinon ; **rien ne se
+      télécharge sans clic** ; le PDF téléchargé correspond à l'aperçu et pèse
+      moins quand la résolution est réduite. Recharger la page → tout repart de
+      zéro. Passe visuelle 375 px (réglages dans le tiroir).
   - Post-phase 11 : dans une discussion RP, le sélecteur de persona affiche
     bien le nom du persona choisi (y compris le persona par défaut choisi
     explicitement) ; éditer un message de l'assistant (premier message ou

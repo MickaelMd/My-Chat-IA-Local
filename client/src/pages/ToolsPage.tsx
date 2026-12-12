@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Menu, Wrench } from "lucide-react";
+import { Menu } from "lucide-react";
 import type { ToolDTO } from "@chat-local/shared";
 import { useAuth } from "../auth/AuthContext";
 import { ToolsSidebar } from "../components/ToolsSidebar";
 import { useModelStatus } from "../hooks/useModelStatus";
 import { RequestError } from "../api";
 import { toolsApi } from "../tools-api";
-import { toolComponent } from "../tools/registry";
+import { toolIdFromPath, usePathname } from "../router";
+import { ToolListView } from "./tools/ToolListView";
+import { ToolDetailView } from "./tools/ToolDetailView";
 
 const iconButton =
   "flex h-7 w-7 items-center justify-center rounded-[3px] bg-raised text-muted hover:text-accent";
@@ -18,17 +20,17 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * Page outils (route `/outils`) : coque identique aux modes chat et role play
- * (barre latérale, tiroir sous 768 px). Affiche uniquement les outils
- * **activés** par l'admin (`GET /api/tools`) — un outil désactivé est
- * invisible, « comme s'il n'existait pas ». Chaque outil activé dont le
- * registre client (`tools/registry.tsx`) fournit un composant le monte ; les
- * autres affichent une carte « bientôt disponible ». Registre vide ou aucun
- * outil activé = état vide existant.
+ * Page outils : `/outils` = **liste** des outils activés (une carte par
+ * outil), `/outils/<id>` = **page dédiée** à un outil. Coque identique aux
+ * modes chat et role play (barre latérale, tiroir sous 768 px). Seuls les
+ * outils **activés** par l'admin (`GET /api/tools`) apparaissent — un outil
+ * désactivé est invisible, « comme s'il n'existait pas ».
  */
 export function ToolsPage() {
   const { user, logout } = useAuth();
   const modelOnline = useModelStatus();
+  const pathname = usePathname();
+  const toolId = toolIdFromPath(pathname);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tools, setTools] = useState<ToolDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export function ToolsPage() {
         user={user}
         tools={tools}
         modelOnline={modelOnline}
+        activeToolId={toolId}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onLogout={() => void logout()}
@@ -78,53 +81,14 @@ export function ToolsPage() {
 
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1100px] px-4 py-6">
-            <h1 className="font-mono text-xl text-muted">outils/</h1>
-            <p className="font-mono text-xs text-muted">
-              └── outils pratiques (convertisseur d'image, etc.)
-            </p>
-
             {error !== null ? (
-              <p role="alert" className="mt-8 text-sm text-danger">
+              <p role="alert" className="text-sm text-danger">
                 {error}
               </p>
-            ) : tools === null ? (
-              <p className="mt-8 font-mono text-sm text-muted">chargement…</p>
-            ) : tools.length === 0 ? (
-              <div className="mt-16 flex flex-col items-center gap-3 text-center">
-                <Wrench size={28} aria-hidden className="text-muted" />
-                <p className="font-mono text-2xl text-muted">outils/</p>
-                <p className="font-mono text-xs text-muted">
-                  └── aucun outil pour l'instant
-                </p>
-                <p className="max-w-sm text-xs text-muted">
-                  Cette page accueillera bientôt des outils pratiques :
-                  convertisseur d'image, etc.
-                </p>
-              </div>
+            ) : toolId !== null ? (
+              <ToolDetailView toolId={toolId} tools={tools} />
             ) : (
-              <div className="mt-6 flex flex-col gap-6">
-                {tools.map((tool) => {
-                  const Component = toolComponent(tool.id);
-                  return (
-                    // Ancre `outil-<id>` : la barre latérale y défile.
-                    <div key={tool.id} id={`outil-${tool.id}`} className="scroll-mt-4">
-                      {Component === null ? (
-                        <div className="rounded-[3px] border border-border bg-panel p-4">
-                          <p className="font-mono text-sm text-text">{tool.label}</p>
-                          <p className="mt-1 font-mono text-xs text-muted">
-                            └── {tool.description}
-                          </p>
-                          <p className="mt-2 font-mono text-[11px] text-muted">
-                            bientôt disponible
-                          </p>
-                        </div>
-                      ) : (
-                        <Component />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <ToolListView tools={tools} />
             )}
           </div>
         </div>

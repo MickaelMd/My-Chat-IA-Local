@@ -1,0 +1,136 @@
+/**
+ * Feuille de page (phase 16) : rendu de la page au bon format (ratio CSS),
+ * avec ses images positionnées d'après la fonction pure shared — le même
+ * calcul que `pdf-build.ts`, donc aperçu = PDF final. Cible de dépôt pour
+ * les images glissées (dnd-kit) et mesure sa largeur pour fournir le facteur
+ * d'échelle points → pixels.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useDroppable } from "@dnd-kit/core";
+import {
+  computeImageLayout,
+  resolvePdfPageSize,
+  type ImagePlacement,
+  type PdfDocumentSettings,
+} from "@chat-local/shared";
+import { Copy, Trash2 } from "lucide-react";
+import { ImageLayer } from "./ImageLayer";
+import type { PdfImage, PdfPage } from "../types";
+
+interface PageSheetProps {
+  page: PdfPage;
+  /** Images de la page, dans l'ordre de superposition (fond → premier plan). */
+  images: readonly PdfImage[];
+  settings: PdfDocumentSettings;
+  selectedImageId: string | null;
+  onSelectImage: (imageId: string | null) => void;
+  onPlacementChange: (imageId: string, patch: Partial<ImagePlacement>) => void;
+  onScaleChange: (pageId: string, scale: number) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
+}
+
+/** Largeur maximale de la feuille en pixels (les pages s'adaptent en dessous). */
+const MAX_SHEET_WIDTH = 760;
+
+export function PageSheet({
+  page,
+  images,
+  settings,
+  selectedImageId,
+  onSelectImage,
+  onPlacementChange,
+  onScaleChange,
+  onDuplicate,
+  onRemove,
+}: PageSheetProps) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: `page:${page.id}`,
+    data: { kind: "page", pageId: page.id },
+  });
+  const firstImage = images[0] ?? null;
+  const pageSize = resolvePdfPageSize(settings, firstImage);
+
+  // Mesure de la largeur rendue → facteur d'échelle points → pixels
+  // (signalé au parent pour la conversion des décalages au déposage).
+  const measure = useCallback(() => {
+    const element = sheetRef.current;
+    if (element === null) return;
+    const width = element.getBoundingClientRect().width;
+    if (width > 0) {
+      setScale(width / pageSize.width);
+      onScaleChange(page.id, width / pageSize.width);
+    }
+  }, [onScaleChange, page.id, pageSize.width]);
+
+  useEffect(() => {
+    measure();
+    const element = sheetRef.current;
+    if (element === null) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const assignRef = (node: HTMLDivElement | null): void => {
+    sheetRef.current = node;
+    setDropRef(node);
+  };
+
+  return (
+    <div className="flex flex-col gap-1" id={`page-sheet-${page.id}`}>
+      <div className="flex items-center justify-between px-0.5">
+        <span className="font-mono text-[11px] text-muted">page/</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onDuplicate}
+            title="Dupliquer cette page"
+            aria-label="Dupliquer cette page"
+            className="rounded-[3px] bg-raised p-1 text-muted hover:text-accent"
+          >
+            <Copy size={12} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            title="Supprimer cette page"
+            aria-label="Supprimer cette page"
+            className="rounded-[3px] bg-raised p-1 text-muted hover:text-danger"
+          >
+            <Trash2 size={12} aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div
+        ref={assignRef}
+        onClick={(event) => {
+          // Désélection uniquement sur le fond de la page (pas sur une image).
+          if (event.target === event.currentTarget) onSelectImage(null);
+        }}
+        className="relative w-full overflow-hidden border"
+        style={{
+          maxWidth: MAX_SHEET_WIDTH,
+          aspectRatio: `${pageSize.width} / ${pageSize.height}`,
+          backgroundColor: settings.backgroundColor,
+          borderColor: isOver ? "var(--accent)" : "var(--border)",
+        }}
+      >
+        {images.map((image) => (
+          <ImageLayer
+            key={image.id}
+            image={image}
+            layout={computeImageLayout(image.placement, settings)}
+            scale={scale}
+            selected={selectedImageId === image.id}
+            onSelect={() => onSelectImage(image.id)}
+            onPlacementChange={(patch) => onPlacementChange(image.id, patch)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

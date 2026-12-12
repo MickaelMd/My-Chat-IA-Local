@@ -1,0 +1,147 @@
+/**
+ * Barre d'outils de l'image sélectionnée (phase 16) : modes de taille,
+ * boutons d'alignement, curseur de taille en pourcentage, case « verrouiller
+ * les proportions » et suppression. Les décalages d'alignement sont calculés
+ * depuis la mise en page courante (même fonction pure que le PDF).
+ */
+
+import {
+  MM_TO_PT,
+  PX_TO_PT,
+  type ImageFitMode,
+  type ImageLayout,
+  type ImagePlacement,
+  type PdfDocumentSettings,
+} from "@chat-local/shared";
+import { Trash2 } from "lucide-react";
+import { FIT_MODE_LABELS } from "../settings";
+import type { PdfImage } from "../types";
+
+const FIT_MODES: readonly ImageFitMode[] = ["fit", "fill", "actual", "custom"];
+
+interface ImageToolbarProps {
+  image: PdfImage;
+  layout: ImageLayout;
+  settings: PdfDocumentSettings;
+  onPlacementChange: (patch: Partial<ImagePlacement>) => void;
+  onToggleLock: (locked: boolean) => void;
+  onRemove: () => void;
+}
+
+export function ImageToolbar({
+  image,
+  layout,
+  settings,
+  onPlacementChange,
+  onToggleLock,
+  onRemove,
+}: ImageToolbarProps) {
+  const { rect, page } = layout;
+  const contentWidth =
+    page.width - (settings.margins.left + settings.margins.right) * MM_TO_PT;
+  const contentHeight =
+    page.height - (settings.margins.top + settings.margins.bottom) * MM_TO_PT;
+  const nativeWidthPt = image.sourceWidth * PX_TO_PT;
+  const percent = Math.round((rect.width / nativeWidthPt) * 100);
+
+  const align = (axis: "center" | "top" | "bottom" | "left" | "right"): void => {
+    if (axis === "center") onPlacementChange({ offsetX: 0, offsetY: 0 });
+    else if (axis === "top") onPlacementChange({ offsetY: -(contentHeight - rect.height) / 2 });
+    else if (axis === "bottom") onPlacementChange({ offsetY: (contentHeight - rect.height) / 2 });
+    else if (axis === "left") onPlacementChange({ offsetX: -(contentWidth - rect.width) / 2 });
+    else onPlacementChange({ offsetX: (contentWidth - rect.width) / 2 });
+  };
+
+  const setPercent = (value: number): void => {
+    const width = (nativeWidthPt * value) / 100;
+    const height = image.lockAspect
+      ? (width * image.sourceHeight) / image.sourceWidth
+      : (rect.height * width) / rect.width;
+    onPlacementChange({ fitMode: "custom", customWidth: width, customHeight: height });
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[3px] border border-border bg-panel px-3 py-2">
+      <div className="flex items-center gap-1">
+        <span className="font-mono text-[11px] text-muted">taille/</span>
+        {FIT_MODES.map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() =>
+              onPlacementChange(
+                mode === "custom"
+                  ? { fitMode: "custom", customWidth: rect.width, customHeight: rect.height }
+                  : { fitMode: mode },
+              )
+            }
+            className={`rounded-[3px] border px-2 py-1 font-mono text-[11px] ${
+              image.placement.fitMode === mode
+                ? "border-accent text-accent"
+                : "border-border text-muted hover:text-text"
+            }`}
+          >
+            {FIT_MODE_LABELS[mode]}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-1">
+        <span className="font-mono text-[11px] text-muted">aligner/</span>
+        {(
+          [
+            ["gauche", "left"],
+            ["centrer", "center"],
+            ["droite", "right"],
+            ["haut", "top"],
+            ["bas", "bottom"],
+          ] as const
+        ).map(([label, axis]) => (
+          <button
+            key={axis}
+            type="button"
+            onClick={() => align(axis)}
+            className="rounded-[3px] border border-border px-2 py-1 font-mono text-[11px] text-muted hover:text-accent"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex min-w-40 flex-1 items-center gap-2">
+        <label htmlFor="image-size-percent" className="font-mono text-[11px] text-muted">
+          {percent}%
+        </label>
+        <input
+          id="image-size-percent"
+          type="range"
+          min={5}
+          max={300}
+          value={Math.min(300, Math.max(5, percent))}
+          onChange={(event) => setPercent(Number(event.target.value))}
+          className="w-full accent-[var(--accent)]"
+          title="Taille en pourcentage de la taille réelle"
+        />
+      </div>
+
+      <label className="flex items-center gap-2 text-xs text-text">
+        <input
+          type="checkbox"
+          checked={image.lockAspect}
+          onChange={(event) => onToggleLock(event.target.checked)}
+          className="accent-[var(--accent)]"
+        />
+        verrouiller les proportions
+      </label>
+
+      <button
+        type="button"
+        onClick={onRemove}
+        title="Supprimer cette image de sa page"
+        className="flex items-center gap-1 rounded-[3px] bg-raised px-2 py-1 font-mono text-[11px] text-muted hover:text-danger"
+      >
+        <Trash2 size={12} aria-hidden /> supprimer
+      </button>
+    </div>
+  );
+}

@@ -42,3 +42,10 @@ export function characterIdFromPath(pathname: string): string | null {
   const match = /^\/roleplay\/personnages\/([^/]+)\/?$/.exec(pathname);
   return match ? decodeURIComponent(match[1]) : null;
 }
+
+/** Extrait l'identifiant d'outil d'un chemin `/outils/:id`, sinon `null`
+ * (`/outils` seul = liste des outils). */
+export function toolIdFromPath(pathname: string): string | null {
+  const match = /^\/outils\/([^/]+)\/?$/.exec(pathname);
+  return match ? decodeURIComponent(match[1]) : null;
+}

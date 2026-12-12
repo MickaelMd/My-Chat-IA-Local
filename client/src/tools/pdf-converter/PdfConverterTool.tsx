@@ -1,0 +1,245 @@
+/**
+ * Convertisseur images → PDF (phase 16) : **100 % navigateur** — aucune image
+ * n'est envoyée au serveur, rien n'est conservé (aucune route). Ajout par
+ * collage, glisser-déposer (calque `déposer/`) ou sélecteur ; pages en
+ * feuilles + miniatures réordonnables ; images déplaçables/redimensionnables
+ * sur l'aperçu ; poids estimé (génération réelle, debounce 500 ms) ;
+ * téléchargement **uniquement au clic**.
+ */
+
+import { useEffect, useRef, useState } from "react";
+import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { computeImageLayout, pdfFileName } from "@chat-local/shared";
+import { downloadBlob } from "../converter/downloads";
+import { buildPdf } from "./pdf-build";
+import { usePdfDocument } from "./usePdfDocument";
+import { usePdfDrag } from "./usePdfDrag";
+import { usePdfEstimate } from "./estimate";
+import { PageSheet } from "./components/PageSheet";
+import { Thumbnails } from "./components/Thumbnails";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { SettingsDrawer } from "./components/SettingsDrawer";
+import { ToolHeader } from "./components/ToolHeader";
+import { ImageToolbar } from "./components/ImageToolbar";
+import { DragPreview } from "./components/DragPreview";
+import type { PdfDocument, PdfImage } from "./types";
+
+export function PdfConverterTool() {
+  const api = usePdfDocument();
+  const { doc, settings, rejections, selectedImageId } = api;
+  const drag = usePdfDrag(doc, api);
+  const estimate = usePdfEstimate(doc, settings);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragDepthRef = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  // Collage : tant que l'outil est monté, Ctrl/Cmd+V ajoute les images.
+  const { addFiles } = api;
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent): void => {
+      const pasted = event.clipboardData?.files;
+      if (pasted === undefined || pasted.length === 0) return;
+      void addFiles(Array.from(pasted));
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [addFiles]);
+
+  const selectedImage =
+    doc.images.find((image) => image.id === selectedImageId) ?? null;
+
+  /** « Télécharger le PDF » : génération en mémoire, **uniquement au clic**. */
+  const handleDownload = async (): Promise<void> => {
+    if (doc.images.length === 0) return;
+    setDownloading(true);
+    try {
+      const blob = await buildPdf(doc, settings);
+      downloadBlob(blob, pdfFileName(settings.fileName));
+    } catch {
+      // Rien à réparer : le bouton redevient actif.
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const navigateToPage = (pageId: string): void => {
+    document
+      .getElementById(`page-sheet-${pageId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <DndContext
+      sensors={drag.sensors}
+      collisionDetection={pointerWithin}
+      onDragStart={drag.onDragStart}
+      onDragEnd={drag.onDragEnd}
+      onDragCancel={drag.onDragCancel}
+    >
+      <section
+        className="relative flex flex-col gap-4"
+        onDragEnter={(event) => {
+          event.preventDefault();
+          dragDepthRef.current += 1;
+          setDragging(true);
+        }}
+        onDragOver={(event) => event.preventDefault()}
+        onDragLeave={() => {
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) setDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          dragDepthRef.current = 0;
+          setDragging(false);
+          void addFiles(Array.from(event.dataTransfer.files));
+        }}
+      >
+        {dragging && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-[3px] border-2 border-dashed border-accent bg-bg/85">
+            <span className="font-mono text-sm text-accent">déposer/</span>
+          </div>
+        )}
+
+        <ToolHeader
+          imageCount={doc.images.length}
+          downloading={downloading}
+          estimateBytes={estimate.bytes}
+          estimating={estimate.computing}
+          onPickFiles={() => fileInputRef.current?.click()}
+          onAddPage={api.addEmptyPage}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onDownload={() => void handleDownload()}
+        />
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            if (event.target.files !== null) {
+              void addFiles(Array.from(event.target.files));
+            }
+            event.target.value = "";
+          }}
+        />
+
+        {rejections !== null && (
+          <p role="alert" className="flex items-start gap-2 text-xs text-danger">
+            <span className="flex-1">{rejections}</span>
+            <button
+              type="button"
+              onClick={api.dismissRejections}
+              aria-label="Fermer"
+              className="font-mono text-muted hover:text-danger"
+            >
+              ✕
+            </button>
+          </p>
+        )}
+
+        {selectedImage !== null && (
+          <ImageToolbar
+            image={selectedImage}
+            layout={computeImageLayout(selectedImage.placement, settings)}
+            settings={settings}
+            onPlacementChange={(patch) => api.updatePlacement(selectedImage.id, patch)}
+            onToggleLock={(locked) => api.setLockAspect(selectedImage.id, locked)}
+            onRemove={() => api.removeImage(selectedImage.id)}
+          />
+        )}
+
+        <div className="flex gap-4">
+          <div className="hidden w-[280px] shrink-0 lg:block">
+            <SettingsPanel settings={settings} onChange={api.updateSettings} />
+          </div>
+
+          {doc.pages.length > 0 && (
+            <div className="hidden shrink-0 md:block">
+              <p className="mb-2 font-mono text-[11px] text-muted">pages/</p>
+              <SortableContext
+                items={doc.pages.map((page) => page.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <Thumbnails
+                  doc={doc}
+                  settings={settings}
+                  onNavigate={navigateToPage}
+                />
+              </SortableContext>
+            </div>
+          )}
+
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-6">
+            {doc.pages.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex w-full flex-col items-center gap-1 rounded-[3px] border border-dashed border-border bg-panel px-4 py-16 text-center hover:border-accent"
+              >
+                <span className="font-mono text-xs text-muted">glisser-déposer/</span>
+                <span className="font-mono text-[11px] text-muted">
+                  └── ou cliquer pour choisir, ou coller (Ctrl/Cmd+V) — chaque
+                  image crée sa page
+                </span>
+              </button>
+            ) : (
+              doc.pages.map((page) => (
+                <PageSheet
+                  key={page.id}
+                  page={page}
+                  images={imagesOfPage(doc, page.id)}
+                  settings={settings}
+                  selectedImageId={selectedImageId}
+                  onSelectImage={api.selectImage}
+                  onPlacementChange={api.updatePlacement}
+                  onScaleChange={drag.handleScaleChange}
+                  onDuplicate={() => api.duplicatePage(page.id)}
+                  onRemove={() => api.removePage(page.id)}
+                />
+              ))
+            )}
+          </div>
+        </div>
+
+        <p className="font-mono text-[11px] text-muted">
+          └── {doc.pages.length} page{doc.pages.length > 1 ? "s" : ""} ·{" "}
+          {doc.images.length} image{doc.images.length > 1 ? "s" : ""} — état en
+          mémoire seulement (un rechargement repart de zéro)
+        </p>
+      </section>
+
+      <SettingsDrawer
+        open={settingsOpen}
+        settings={settings}
+        onChange={api.updateSettings}
+        onClose={() => setSettingsOpen(false)}
+      />
+
+      {drag.activeImageId !== null && (
+        <DragOverlay dropAnimation={null}>
+          <DragPreview
+            doc={doc}
+            settings={settings}
+            imageId={drag.activeImageId}
+            getScale={drag.getScale}
+          />
+        </DragOverlay>
+      )}
+    </DndContext>
+  );
+}
+
+/** Images d'une page, dans l'ordre de superposition (fond → premier plan). */
+function imagesOfPage(doc: PdfDocument, pageId: string): PdfImage[] {
+  const page = doc.pages.find((item) => item.id === pageId);
+  if (page === undefined) return [];
+  return page.imageIds
+    .map((id) => doc.images.find((image) => image.id === id))
+    .filter((image): image is PdfImage => image !== undefined);
+}

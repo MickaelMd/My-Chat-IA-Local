@@ -163,8 +163,9 @@ PATCH  /api/conversations/:id                      {title} ou {personaId} (discu
 
 ## Outils pratiques (page `/outils`)
 Second mode de l'application, à côté de `chat/` et `roleplay/` : des outils
-pratiques **sans IA**. Socle déjà en place (registre + activation admin) ;
-convertisseur d'images à venir (phases 13 → 15, voir `docs/phases/`).
+pratiques **sans IA**. Socle en place (registre + activation admin) ;
+convertisseur d'images terminé (phases 13 → 15) ; convertisseur **images →
+PDF** à venir (phases 16 → 17, voir `docs/phases/`).
 
 ### Socle (existant)
 - Un outil « existe » s'il figure au registre du code
@@ -192,6 +193,32 @@ POST   /api/tools/image-converter/estimate   (multipart: file + options JSON) ->
 POST   /api/tools/image-converter/convert    (multipart: file + options JSON) -> binaire image/<ext>
 ```
   Une requête = un fichier ; le client orchestre 2–3 conversions en parallèle.
+
+### Convertisseur images → PDF — règle « aucun serveur, jamais »
+Outil 100 % navigateur (phases 16 → 17) : assembler des images en PDF avec
+prévisualisation. **Aucune route serveur, aucune image envoyée au serveur,
+rien de sauvegardé nulle part** (contrairement au convertisseur d'images,
+qui a des routes serveur mais sans conservation).
+- Dépendances autorisées par l'utilisateur (uniquement côté `client`) :
+  `pdf-lib` (génération du PDF), `@dnd-kit/core` + `@dnd-kit/sortable`
+  (réordonnancement des pages et déplacement des images). Aucune autre.
+- JPEG/PNG intégrés tels quels ; autres formats lisibles par le navigateur
+  convertis via canvas ; format illisible → message par fichier, sans bloquer.
+- **Une seule fonction pure de mise en page** dans `shared/src/pdf-layout.ts`
+  (`computeImageLayout`), testée par le workspace serveur (précédent
+  `tree.test.ts`) : elle sert à la fois à la prévisualisation et à la
+  génération du PDF — l'aperçu correspond au PDF final.
+- Poids estimé = génération réelle du PDF en mémoire (debounce 500 ms) ;
+  téléchargement **uniquement au clic**, aucune pop-up.
+- **Alléger le PDF au choix** (comme le panneau qualité du convertisseur
+  d'images) : résolution maximale (72/150/300 dpi ou originale), qualité
+  JPEG (1–100), préréglages « impression / équilibré / allégé » ; les
+  images sont rééchantillonnées/réencodées avant intégration et le poids
+  estimé suit chaque changement.
+- L'état de l'outil vit en mémoire dans la page (rechargement = zéro) ;
+  il figure au registre serveur (`KNOWN_TOOLS`, id `image-to-pdf`) et au
+  registre client (`client/src/tools/registry.tsx`) : activation admin
+  classique, l'outil n'a **aucune** route `/api/tools/image-to-pdf/*`.
 
 ## Appel au modèle
 `POST {LLM_BASE_URL}/chat/completions` avec `{model, messages, stream: true}`.

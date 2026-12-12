@@ -1,0 +1,148 @@
+/**
+ * Actions pures sur le document PDF (phase 16) : chaque fonction transforme
+ * un `PdfDocument` et renvoie un nouveau document (aucun effet de bord — la
+ * révocation des URLs de prévisualisation reste dans le hook). Le modèle
+ * permet déjà plusieurs images par page (phase 17) sans changement.
+ */
+
+import { newId } from "../converter/logic";
+import type { ImagePlacement } from "@chat-local/shared";
+import type { PdfDocument, PdfImage, PdfPage } from "./types";
+
+/** Ajoute des images, chacune sur sa nouvelle page. */
+export function withNewImages(
+  doc: PdfDocument,
+  images: readonly PdfImage[],
+): PdfDocument {
+  if (images.length === 0) return doc;
+  const pages: PdfPage[] = images.map((image) => ({
+    id: newId(),
+    imageIds: [image.id],
+  }));
+  return {
+    pages: [...doc.pages, ...pages],
+    images: [...doc.images, ...images],
+  };
+}
+
+/** Ajoute une page vide en fin de document. */
+export function withEmptyPage(doc: PdfDocument): PdfDocument {
+  return { ...doc, pages: [...doc.pages, { id: newId(), imageIds: [] }] };
+}
+
+/** Déplace une image vers une toute nouvelle page (déposer sur « nouvelle page »). */
+export function withPageForImage(
+  doc: PdfDocument,
+  imageId: string,
+): PdfDocument {
+  return {
+    ...doc,
+    pages: [
+      ...doc.pages.map((page) => ({
+        ...page,
+        imageIds: page.imageIds.filter((id) => id !== imageId),
+      })),
+      { id: newId(), imageIds: [imageId] },
+    ],
+  };
+}
+
+/** Supprime une page et les images qui lui appartenaient. */
+export function withoutPage(doc: PdfDocument, pageId: string): PdfDocument {
+  const page = doc.pages.find((item) => item.id === pageId);
+  const removedIds = new Set(page?.imageIds ?? []);
+  return {
+    pages: doc.pages.filter((item) => item.id !== pageId),
+    images: doc.images.filter((image) => !removedIds.has(image.id)),
+  };
+}
+
+/** Duplique une page juste après elle (les images sont partagées). */
+export function withDuplicatedPage(
+  doc: PdfDocument,
+  pageId: string,
+): PdfDocument {
+  const index = doc.pages.findIndex((page) => page.id === pageId);
+  if (index < 0) return doc;
+  const pages = [...doc.pages];
+  pages.splice(index + 1, 0, {
+    id: newId(),
+    imageIds: [...doc.pages[index].imageIds],
+  });
+  return { ...doc, pages };
+}
+
+/** Réordonne les pages (déplacement de `fromId` vers la position `toId`). */
+export function withMovedPage(
+  doc: PdfDocument,
+  fromId: string,
+  toId: string,
+): PdfDocument {
+  const from = doc.pages.findIndex((page) => page.id === fromId);
+  const to = doc.pages.findIndex((page) => page.id === toId);
+  if (from < 0 || to < 0 || from === to) return doc;
+  const pages = [...doc.pages];
+  const [moved] = pages.splice(from, 1);
+  pages.splice(to, 0, moved);
+  return { ...doc, pages };
+}
+
+/** Place une image sur une page (retirée de ses pages précédentes). */
+export function withImageOnPage(
+  doc: PdfDocument,
+  imageId: string,
+  pageId: string,
+): PdfDocument {
+  return {
+    ...doc,
+    pages: doc.pages.map((page) => {
+      if (page.id === pageId) {
+        return page.imageIds.includes(imageId)
+          ? page
+          : { ...page, imageIds: [...page.imageIds, imageId] };
+      }
+      return { ...page, imageIds: page.imageIds.filter((id) => id !== imageId) };
+    }),
+  };
+}
+
+/** Retire une image de toutes ses pages. */
+export function withoutImage(doc: PdfDocument, imageId: string): PdfDocument {
+  return {
+    pages: doc.pages.map((page) => ({
+      ...page,
+      imageIds: page.imageIds.filter((id) => id !== imageId),
+    })),
+    images: doc.images.filter((image) => image.id !== imageId),
+  };
+}
+
+/** Met à jour le placement d'une image. */
+export function withPlacement(
+  doc: PdfDocument,
+  imageId: string,
+  patch: Partial<ImagePlacement>,
+): PdfDocument {
+  return {
+    ...doc,
+    images: doc.images.map((image) =>
+      image.id === imageId
+        ? { ...image, placement: { ...image.placement, ...patch } }
+        : image,
+    ),
+  };
+}
+
+/** Verrou de proportions (état client, hors mise en page shared). */
+export function withLockAspect(
+  doc: PdfDocument,
+  imageId: string,
+  locked: boolean,
+): PdfDocument {
+  return {
+    ...doc,
+    images: doc.images.map((image) =>
+      image.id === imageId ? { ...image, lockAspect: locked } : image,
+    ),
+  };
+}

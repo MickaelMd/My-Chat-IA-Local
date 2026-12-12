@@ -1,6 +1,9 @@
 // Types partagés entre le serveur et le client (DTO de l'API) et logique
 // commune de l'arbre des messages (`./tree`, fonctions pures testées).
 export * from "./tree.js";
+// Mise en page du convertisseur images → PDF (fonction pure unique,
+// prévisualisation = PDF final ; testée par le workspace serveur).
+export * from "./pdf-layout.js";
 
 /** Réponse de `GET /api/health`. */
 export interface HealthResponse {

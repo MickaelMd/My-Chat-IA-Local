@@ -24,6 +24,12 @@ export const KNOWN_TOOLS: readonly ToolDefinition[] = [
     description:
       "Convertit des images (JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP, ICO, SVG, HEIC) sans aucune conservation côté serveur.",
   },
+  {
+    id: "image-to-pdf",
+    label: "Convertisseur images → PDF",
+    description:
+      "Assemble des images en un PDF avec prévisualisation : 100 % navigateur, aucune image n'est envoyée au serveur.",
+  },
 ];
 
 /** Définition d'un outil par son identifiant, sinon `undefined`. */
