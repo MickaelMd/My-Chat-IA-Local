@@ -7,6 +7,7 @@ import { ChatPage } from "./pages/ChatPage";
 import { RoleplayPage } from "./pages/RoleplayPage";
 import { RpSettingsPage } from "./pages/RpSettingsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { ToolsPage } from "./pages/ToolsPage";
 import { characterIdFromPath, isRoleplayPath, navigate, usePathname } from "./router";
 
 export function App() {
@@ -60,6 +61,11 @@ function Root() {
       return <CharacterPage />;
     }
     return <RoleplayPage />;
+  }
+
+  // Mode outils : `/outils` (socle des futurs outils pratiques).
+  if (pathname === "/outils" || pathname.startsWith("/outils/")) {
+    return <ToolsPage />;
   }
 
   return <ChatPage />;

@@ -25,6 +25,9 @@ import { registerInstructionRoutes } from "../rp/instructions.js";
 import { registerPersonaRoutes } from "../rp/personas.js";
 import { registerModelStatusRoute } from "../model-status.js";
 import { registerAdminRoutes } from "../admin/routes.js";
+import { registerToolRoutes } from "../tools/routes.js";
+import { registerConverterRoutes } from "../tools/converter/routes.js";
+import { KNOWN_TOOLS, type ToolDefinition } from "../tools/registry.js";
 import { startMockModel, type MockBehavior, type MockModel } from "./mock-model.js";
 
 export interface Env {
@@ -41,7 +44,7 @@ export interface Env {
 export async function buildEnv(
   behavior: MockBehavior,
   systemPrompt = "",
-  options: { adminUsernames?: string[] } = {},
+  options: { adminUsernames?: string[]; tools?: readonly ToolDefinition[] } = {},
 ): Promise<Env> {
   const mock = await startMockModel(behavior);
   const config: MessageRoutesConfig = {
@@ -80,7 +83,11 @@ export async function buildEnv(
   await registerDiscussionRoutes(app, { db });
   await registerPersonaRoutes(app, { db });
   await registerInstructionRoutes(app, { db });
-  await registerAdminRoutes(app, { db });
+  await registerAdminRoutes(app, { db, tools: options.tools ?? KNOWN_TOOLS });
+  await registerToolRoutes(app, { db, tools: options.tools ?? KNOWN_TOOLS });
+  // Convertisseur d'image (phase 13) : toujours enregistré (les routes sont
+  // protégées par la session ; le registre ne pilote que la visibilité).
+  await registerConverterRoutes(app);
   registerModelStatusRoute(app, {
     db,
     fallback: { baseUrl: config.LLM_BASE_URL, model: config.LLM_MODEL },

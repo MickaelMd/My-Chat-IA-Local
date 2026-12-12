@@ -327,3 +327,60 @@ export interface SetUserAdminBody {
 export interface BanUserBody {
   minutes: number;
 }
+
+/**
+ * Outil pratique de la page `/outils`. Les outils sont définis par le code
+ * (registre du serveur) ; l'admin active/désactive chacun depuis `/admin`.
+ * Un outil désactivé est invisible pour tous (`GET /api/tools` ne le renvoie
+ * pas) : « comme s'il n'existait pas ».
+ */
+export interface ToolDTO {
+  /** Identifiant stable (ex. `image-converter`) ; clé en base. */
+  id: string;
+  label: string;
+  description: string;
+  /** Activé par l'admin ; `false` = invisible pour tout le monde. */
+  enabled: boolean;
+}
+
+/** Corps de `PUT /api/admin/tools/:id` : activer ou désactiver l'outil. */
+export interface SetToolEnabledBody {
+  enabled: boolean;
+}
+
+/** Formats de sortie du convertisseur d'image (outil `image-converter`). */
+export type ImageOutputFormat =
+  | "jpeg"
+  | "png"
+  | "webp"
+  | "avif"
+  | "gif"
+  | "tiff"
+  | "bmp"
+  | "ico";
+
+/**
+ * Réglages de conversion, envoyés avec chaque image (champ multipart
+ * `options`, JSON). Convertisseur d'image : conversion **entièrement locale
+ * et sans état** — aucune image n'est conservée côté serveur.
+ */
+export interface ConvertOptions {
+  format: ImageOutputFormat;
+  /** Qualité/compression 1–100 : JPEG/WebP/AVIF (qualité), PNG (compression). */
+  quality: number;
+  /** Sans perte : WebP et AVIF uniquement (la qualité est alors ignorée). */
+  lossless: boolean;
+  /** Largeur maximale en px (proportions conservées, sans agrandissement). */
+  maxWidth?: number | undefined;
+  /** Hauteur maximale en px (proportions conservées, sans agrandissement). */
+  maxHeight?: number | undefined;
+  /** Supprimer les métadonnées (EXIF) ; le client coche par défaut. */
+  stripMetadata: boolean;
+  /** Couleur de fond (`#rrggbb`) pour aplatir la transparence (JPEG, BMP). */
+  background?: string | undefined;
+}
+
+/** Réponse de `POST /api/tools/image-converter/estimate` : taille en octets. */
+export interface EstimateResponse {
+  bytes: number;
+}

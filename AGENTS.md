@@ -2,7 +2,7 @@
 
 Clone local de ChatGPT branché sur un modèle Qwen4 servi par llama.cpp (API compatible OpenAI).
 Multi-utilisateur simple, conversations en **arbre** (branches ‹ 1/2 ›), streaming, images,
-onglet « role play » (discussion avec des personnages).
+onglet « role play » (discussion avec des personnages), page « outils » (outils pratiques locaux).
 Interface en français, thème sombre uniquement.
 
 ## Avant chaque tâche
@@ -160,6 +160,38 @@ PATCH  /api/conversations/:id                      {title} ou {personaId} (discu
   par défaut (`is_default`) → sinon le nom d'utilisateur (description vide).
 - Suppression d'un personnage : ses discussions partent en cascade ; la
   suppression du compte emporte tout (cascade existante via `users`).
+
+## Outils pratiques (page `/outils`)
+Second mode de l'application, à côté de `chat/` et `roleplay/` : des outils
+pratiques **sans IA**. Socle déjà en place (registre + activation admin) ;
+convertisseur d'images à venir (phases 13 → 15, voir `docs/phases/`).
+
+### Socle (existant)
+- Un outil « existe » s'il figure au registre du code
+  (`server/src/tools/registry.ts`, `KNOWN_TOOLS`) ; l'admin active/désactive
+  chacun depuis `/admin` (table `tool_states`, migration `006_tools.sql`).
+- `GET /api/tools` ne renvoie **que les outils activés** : désactivé =
+  invisible pour tous, « comme s'il n'existait pas ».
+
+### Convertisseur d'images — règle « aucune image conservée »
+- Conversion **entièrement locale, sans état** : le fichier arrive en mémoire,
+  est converti par `sharp` en mémoire, le résultat part dans la réponse, puis
+  plus rien n'existe côté serveur.
+- **Interdits pour cet outil** : `saveRequestFiles()` (uniquement `toBuffer()`),
+  écriture disque (y compris le dossier temporaire du système), SQLite, cache,
+  réutilisation de `/api/uploads` ou du dossier `data/uploads`.
+- Les logs ne contiennent **ni nom ni contenu de fichier** (route, statut et
+  durée seulement).
+- Le ZIP multi-fichiers est fabriqué **dans le navigateur** (`fflate`) ; le
+  serveur ne génère aucun ZIP.
+- Dépendances autorisées par l'utilisateur : `sharp`, `heic-convert`, `bmp-js`
+  (serveur), `fflate` (client). Aucune autre.
+- Routes (session requise, 25 Mo/fichier max, 50 fichiers/lot côté client) :
+```
+POST   /api/tools/image-converter/estimate   (multipart: file + options JSON) -> {bytes}
+POST   /api/tools/image-converter/convert    (multipart: file + options JSON) -> binaire image/<ext>
+```
+  Une requête = un fichier ; le client orchestre 2–3 conversions en parallèle.
 
 ## Appel au modèle
 `POST {LLM_BASE_URL}/chat/completions` avec `{model, messages, stream: true}`.

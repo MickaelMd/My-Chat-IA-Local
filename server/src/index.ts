@@ -23,6 +23,9 @@ import { registerInstructionRoutes } from "./rp/instructions.js";
 import { registerPersonaRoutes } from "./rp/personas.js";
 import { registerModelStatusRoute } from "./model-status.js";
 import { registerAdminRoutes } from "./admin/routes.js";
+import { registerToolRoutes } from "./tools/routes.js";
+import { registerConverterRoutes } from "./tools/converter/routes.js";
+import { KNOWN_TOOLS } from "./tools/registry.js";
 import { parseAdminUsernames, syncAdminUsers } from "./db/users.js";
 
 const config = loadConfig();
@@ -62,6 +65,12 @@ await registerDiscussionRoutes(app, { db });
 await registerPersonaRoutes(app, { db });
 await registerInstructionRoutes(app, { db });
 await registerAdminRoutes(app, { db });
+// Socle outils : `GET /api/tools` ne renvoie que les outils activés par
+// l'admin (registre `KNOWN_TOOLS`).
+await registerToolRoutes(app, { db, tools: KNOWN_TOOLS });
+// Convertisseur d'image (phase 13) : conversion entièrement locale, sans
+// état — aucune image n'est conservée (voir `tools/converter/`).
+await registerConverterRoutes(app);
 registerModelStatusRoute(app, {
   db,
   fallback: { baseUrl: config.LLM_BASE_URL, model: config.LLM_MODEL },

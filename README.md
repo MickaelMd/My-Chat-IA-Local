@@ -4,7 +4,8 @@ Un clone de ChatGPT **100 % local** branché sur un modèle servi par [llama.cpp
 
 - 💬 **Chat** : réponses en streaming, arrêteable, arbres de conversations avec branches (‹ 1/2 ›), images jointes (glisser-déposer), rendu Markdown + coloration de code, bloc « raisonnement » du modèle.
 - 🎭 **Role play** : discutez avec des personnages créés par vos soins (façon Character.AI) — description, dialogues d'exemple, premier message, avatars, personas joueur, instructions globales avec `{{char}}` / `{{user}}`.
-- 🛠️ **Administration** : profils de connexion (plusieurs serveurs/models), choix du modèle actif à chaud, gestion des comptes (promotion admin, bans temporaires, suppression, recherche, dernière activité).
+- 🖼️ **Outils** (page `/outils`) : convertisseur d'image **entièrement local et sans état** — aucune image n'est conservée côté serveur ; ZIP multi-fichiers fabriqué dans le navigateur.
+- 🛠️ **Administration** : profils de connexion (plusieurs serveurs/models), choix du modèle actif à chaud, gestion des comptes (promotion admin, bans temporaires, suppression, recherche, dernière activité), activation des outils.
 - 👥 **Multi-utilisateur** simple : chaque compte ne voit que ses conversations.
 - 🇫🇷 Interface en **français**, thème sombre, responsive (macOS + Windows).
 
@@ -14,10 +15,10 @@ Un clone de ChatGPT **100 % local** branché sur un modèle servi par [llama.cpp
 
 | Côté | Technologies |
 | --- | --- |
-| Serveur | Node.js, TypeScript strict (ESM), Fastify, `better-sqlite3` (SQL à la main), `bcryptjs`, `zod`, SSE |
-| Client | React, Vite, Tailwind CSS v4, `react-markdown` + `remark-gfm`, `lucide-react`, polices Inter + JetBrains Mono (auto-hébergées) |
+| Serveur | Node.js, TypeScript strict (ESM), Fastify, `better-sqlite3` (SQL à la main), `bcryptjs`, `zod`, SSE ; convertisseur d'image : `sharp`, `heic-convert`, `bmp-js` |
+| Client | React, Vite, Tailwind CSS v4, `react-markdown` + `remark-gfm`, `lucide-react`, `fflate` (ZIP navigateur), polices Inter + JetBrains Mono (auto-hébergées) |
 | Base de données | SQLite (fichier unique dans `data/`), migrations `.sql` numérotées appliquées au démarrage |
-| Tests | Vitest (179 tests) |
+| Tests | Vitest (216 tests) |
 | Modèle | tout serveur compatible OpenAI `/v1/chat/completions` — llama.cpp en local, Ollama, etc. |
 
 Le projet est un **monorepo npm workspaces** :
@@ -131,7 +132,9 @@ npm run dev
    - **administrateurs/** : recherche de comptes, promotion/rétrogradation,
      **bans temporaires** (1 h / 1 j / 7 j ou durée libre — le compte banni
      est refusé partout et revient tout seul à l'échéance), **suppression**
-     (cascade), dates de création et de dernière activité.
+     (cascade), dates de création et de dernière activité ;
+   - **outils/** : activez le **convertisseur d'image** pour qu'il apparaisse
+     sur la page `/outils` (un outil désactivé est invisible pour tous).
 
 > ⚠️ Le **dernier administrateur actif** ne peut être ni rétrogradé, ni banni,
 > ni supprimé : il reste toujours au moins un compte admin.
@@ -170,6 +173,19 @@ npm run dev
 - Contexte RP = instructions + description du personnage + exemples de
   dialogues + bloc persona + historique.
 
+### Outils (page `/outils`)
+- **Convertisseur d'image** : JPEG, PNG, WebP, AVIF, TIFF, GIF, BMP, ICO,
+  SVG et HEIC/HEIF en entrée ; qualité, redimensionnement, EXIF, fond
+  d'aplatissement ; estimation du poids avant conversion ; conversion en
+  parallèle ; ZIP multi-fichiers.
+- **Entièrement local et sans état** : le fichier arrive en mémoire, est
+  converti en mémoire, le résultat repart dans la réponse — **rien n'est
+  conservé côté serveur** (pas de disque, pas de base, pas de cache) et le
+  ZIP est fabriqué **dans le navigateur** (`fflate`).
+- **Activation admin** : chaque outil existe dans le registre du code ;
+  l'admin active/désactive les outils depuis `/admin` → « outils/ ». Un
+  outil désactivé est invisible pour tous (« comme s'il n'existait pas »).
+
 ### Sécurité
 - Sessions par cookie `sid` (`httpOnly`, `sameSite=lax`, 30 jours) ; le
   navigateur ne parle **jamais** directement au modèle.
@@ -196,7 +212,10 @@ POST   /api/rp/characters/:id/discussions         GET  /api/rp/characters/:id/di
 GET    /api/admin/users                           PATCH/DELETE /api/admin/users/:id
 POST/DELETE /api/admin/users/:id/ban              PATCH /api/admin/users/:id {isAdmin}
 GET/PUT /api/admin/selection                      CRUD /api/admin/profiles
-GET    /api/health                                GET  /api/model-status
+GET    /api/admin/tools                           PUT /api/admin/tools/:id {enabled}
+GET    /api/tools                                POST /api/tools/image-converter/estimate
+POST   /api/tools/image-converter/convert        GET  /api/health
+GET    /api/model-status
 ```
 
 Le détail complet vit dans `docs/PROGRESS.md` (journal du projet) et dans le
@@ -211,7 +230,7 @@ code (`server/src/`).
 - Les migrations sont des fichiers `.sql` numérotés dans
   `server/src/db/migrations/`, appliqués automatiquement au démarrage dans
   l'ordre (`001_init`, `002_roleplay`, `003_admin_connexions`,
-  `004_user_bans`, `005_user_last_seen`…).
+  `004_user_bans`, `005_user_last_seen`, `006_tools`…).
 - IDs = UUID texte ; dates = millisecondes Unix ; `ON DELETE CASCADE` partout
   (supprimer un compte emporte sessions, conversations, messages,
   attachments…).

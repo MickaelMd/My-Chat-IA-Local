@@ -5,8 +5,10 @@ import type {
   LlmSelectionDTO,
   ModelListResponse,
   SetLlmSelectionBody,
+  SetToolEnabledBody,
   SetUserAdminBody,
   TestProfileResult,
+  ToolDTO,
   UpdateConnectionProfileBody,
   UserDTO,
 } from "@chat-local/shared";
@@ -62,4 +64,11 @@ export const adminApi = {
 
   /** Lève le ban éventuel (idempotent). */
   unbanUser: (id: number): Promise<UserDTO> => request("DELETE", `/api/admin/users/${id}/ban`),
+
+  /** Tous les outils du registre avec leur état d'activation. */
+  listTools: (): Promise<ToolDTO[]> => request("GET", "/api/admin/tools"),
+
+  /** Active ou désactive un outil ; désactivé = invisible pour tous (`/outils`). */
+  setToolEnabled: (id: string, body: SetToolEnabledBody): Promise<ToolDTO> =>
+    request("PUT", `/api/admin/tools/${encodeURIComponent(id)}`, body),
 };

@@ -1,13 +1,228 @@
 # PROGRESS.md
 
-Projet : **toutes les phases (01 → 12) sont terminées**, plus la page
-paramètres, la recherche dans les conversations, la jauge de contexte
-(post-phase 07), les correctifs post-phase 11 (persona affiché « par
-défaut », édition en place des messages de l'assistant **réservée au role
-play**, envoi « continue » à vide en RP, *actions* de l'utilisateur rendues
-en italique gris en RP), le favicon et le glisser-déposer d'images dans
-toute la fenêtre (post-phase 06) — restent les vérifications humaines
-listées dans « Reste ».
+Projet : **toutes les phases (01 → 15) sont terminées** — chat, role play,
+administration, page **outils/** avec son socle d'activation admin et le
+**convertisseur d'image complet** (serveur phase 13, client phase 14, ZIP
+navigateur + registre phase 15), plus la page paramètres, la recherche dans
+les conversations, la jauge de contexte (post-phase 07), les correctifs
+post-phase 11 (persona affiché « par défaut », édition en place des messages
+de l'assistant **réservée au role play**, envoi « continue » à vide en RP,
+*actions* de l'utilisateur rendues en italique gris en RP), le favicon et le
+glisser-déposer d'images dans toute la fenêtre (post-phase 06) — restent les
+vérifications humaines listées dans « Reste ».
+
+## Fait — phase 15 : convertisseur d'image (ZIP, registre, finitions)
+
+- **ZIP « Tout télécharger »** (`downloads.ts`) : bouton à côté de
+  « Convertir tout », **uniquement au clic** ; l'archive est fabriquée
+  **dans le navigateur** avec `fflate` (`zip` asynchrone, un `Uint8Array` par
+  entrée convertie **et à jour**), puis téléchargée via le même `<a
+  download>` programmatique que le téléchargement unitaire. Le serveur ne
+  génère jamais de ZIP (règle « aucune image conservée » respectée à la
+  lettre). Bouton grisé (`disabled:opacity-60`) tant qu'aucune image
+  convertie à jour n'existe.
+- **Registre client** (`client/src/tools/registry.tsx`) : `id` d'outil →
+  composant React ; `toolComponent(id)` renvoie `null` si l'outil n'a pas
+  d'interface. `ToolsPage` monte chaque outil activé via le registre ; un
+  outil sans composant affiche la carte « bientôt disponible ». Le câblage
+  minimal de la phase 14 (rendu conditionnel de l'outil) est remplacé par ce
+  registre, conformément à sa spec.
+- **Barre latérale outils** (`ToolsSidebar.tsx`) : liste désormais les
+  outils **activés** (avant : « aucun outil pour l'instant » codé en dur) ;
+  chaque entrée défile en douceur vers la section de l'outil (ancre
+  `outil-<id>` + `scroll-mt-4`) et ferme le tiroir sous 768 px.
+- **Correctifs d'interface** (remontés par l'utilisateur) :
+  - interrupteur admin `/admin` → « outils/ » : le rond du switch sortait du
+    bouton / se décalait selon l'état (position statique d'un span absolu
+    dans un `<button>` + bordure 1 px seulement à l'état désactivé) ;
+    corrigé avec `left-0` explicite, bordure dans les deux états et
+    translations recalculées ;
+  - bouton « Tout télécharger (ZIP) » : grisé comme « Convertir tout » quand
+    impossible (`disabled:opacity-60` + survol désactivé via `enabled:hover`).
+- **Correctif post-phase 14** : `crypto.randomUUID()` n'existe que dans les
+  contextes sécurisés (HTTPS/localhost) — sur un accès HTTP via l'IP du
+  réseau local, l'ajout de fichiers plantait. Remplacé par `newId()`
+  (`logic.ts`) : `randomUUID` si disponible, sinon `getRandomValues`, sinon
+  `Math.random`. C'était le seul usage de l'API crypto côté client.
+- Documentation : README mis à jour (section « Outils », routes API des
+  outils, migration `006_tools`, stack `fflate`).
+- Vérifié : `npm run typecheck` ✓, `npm test` **216/216** ✓,
+  `npm run build` ✓.
+
+## Fait — phase 14 : convertisseur d'image (client)
+
+Interface complète de l'outil dans `client/src/tools/converter/` (12 fichiers,
+tous < 250 lignes) : ajout des images, réglages du lot, estimation du poids,
+liste avec statuts, conversion en parallèle, téléchargement au clic.
+
+- **Ajout — les trois façons du cahier des charges** : collage (`paste` écouté
+  tant que l'outil est monté, plusieurs images possibles), glisser-déposer
+  (calque `déposer/` : bordure pointillée accent + label mono au centre,
+  compteur de profondeur pour ne pas clignoter entre les enfants), sélecteur
+  de fichiers (`multiple`, `accept="image/*"` — bouton + zone cliquable).
+  Validation par fichier : 50 max/lot, 25 Mo/fichier, types image ; refus
+  signalés dans une bannière français dismissible, les autres passent ;
+  doublons (nom + taille) ignorés en silence.
+- **Réglages** (`SettingsPanel.tsx`, panneau unique) : format du lot (8
+  sorties), **modifiable par fichier** (sélecteur par ligne, « lot (…) » par
+  défaut) ; curseur qualité 1–100 (JPEG/WebP/AVIF), « niveau de compression »
+  pour PNG, **désactivé avec explication** pour GIF/TIFF/BMP/ICO ; case sans
+  perte WebP/AVIF (qualité alors ignorée) ; redimensionnement largeur/hauteur
+  max facultatif ; « supprimer les métadonnées (EXIF) » **coché par défaut** ;
+  couleur de fond d'aplatissement (défaut blanc).
+- **Estimation** (`estimation.ts`) : `POST …/estimate` par fichier, **debounce
+  300 ms** sur tout changement de réglage ou de format (digest réglages +
+  overrides — les changements de statut ne recalculent pas) ; **cache par
+  signature** (`nom:taille|options`) pour ne jamais re-interroger le serveur
+  à l'identique ; indicateur « calcul… » ; ligne « poids d'origine → estimé
+  (−xx %) » ; total du lot affiché en bas.
+- **Conversion** (`conversion.ts` + `converter-pool.ts`) : « Convertir tout »
+  et « Convertir » par ligne ; file **3 en parallèle** ; noms de sortie
+  réservés au lancement, sans doublon (`photo.png` → `photo.jpg`, reconversion
+  réutilisant son propre nom) ; erreurs **isolées par fichier** (message
+  français) ; résultat en **Blob mémoire** — rien ne se télécharge tout seul.
+- **À reconvertir** : dès qu'un réglage change après conversion, la ligne
+  affiche « terminé · à reconvertir » et son bouton Télécharger est désactivé
+  jusqu'à relance (estimation relancée automatiquement).
+- **Téléchargement** (`downloads.ts`) : uniquement au clic, `<a download>`
+  programmatique sur le Blob (geste utilisateur) ; ZIP en phase 15.
+- **Montage** : `ToolsPage.tsx` rend `ImageConverterTool` dès que l'outil est
+  activé par l'admin (câblage minimal assumé pour rendre la phase testable ;
+  le registre client `tools/registry.tsx` et les cartes « bientôt disponible »
+  arrivent en phase 15, conformément à sa spec).
+- Logique pure testable isolée (`logic.ts` : options résolues, signature,
+  « −xx % », poids lisible, noms uniques ; `add-files.ts` : validation,
+  dédoublonnage, messages de refus) — le projet n'a pas de runner de tests
+  client, la validation passe par le typecheck et les critères manuels.
+- Vérifié : `npm run typecheck` ✓, `npm test` **216/216** ✓.
+
+## Fait — phase 13 : convertisseur d'image (serveur)
+
+Deux routes **sans état** pour convertir des images entièrement en mémoire —
+**aucune image n'est conservée** : pas d'écriture disque (y compris le
+dossier temporaire du système), pas de SQLite, pas de cache, pas de
+réutilisation de `/api/uploads` ; les logs ne contiennent ni nom ni contenu
+de fichier. Le ZIP multi-fichiers et l'interface viendront en phases 15 → 14.
+
+- **Routes** (`server/src/tools/converter/routes.ts`, session requise) :
+  - `POST /api/tools/image-converter/estimate` (multipart `file` + champ
+    `options` JSON) → `{bytes}` : l'estimation **relance la conversion
+    réelle** et renvoie la taille du buffer produit (garantie d'exactitude) ;
+  - `POST /api/tools/image-converter/convert` → binaire `image/<ext>` avec
+    `Content-Disposition: attachment; filename="converted.<ext>"` (nom
+    générique — jamais le nom d'origine). Une requête = un fichier ; le
+    client (phase 14) orchestre 2–3 conversions en parallèle, erreurs
+    isolées par fichier.
+- **Pipeline** (`convert.ts`) : détection du format d'entrée par **octets
+  magiques** (`formats.ts` : JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP, ICO,
+  SVG, HEIC/HEIF — marques ISO-BMFF pour AVIF/HEIC, sniffage textuel pour
+  SVG) ; `sharp` pour tout sauf BMP (ni lu ni écrit par sharp → pont
+  `bmp-js`, `bmp.ts`) et HEIC (`heic-convert` → PNG → sharp) ; ICO lu/écrit
+  à la main (`ico.ts`, conteneur ICONDIR, borné à 256 px comme le format
+  l'exige). Toujours `.autoOrient()` (l'orientation EXIF est gravée dans les
+  pixels) ; `stripMetadata: false` conserve les métadonnées avec orientation
+  remise à 1 ; aplatissement sur fond (`#ffffff` par défaut) pour les sorties
+  opaques JPEG/BMP ; qualité PNG mappée sur `compressionLevel` ; GIF/WebP
+  animés en entrée = première frame seule (comportement sharp par défaut).
+- **Erreurs** (statuts du cahier des charges, messages français, jamais le
+  nom du fichier) : 400 options invalides / plusieurs fichiers / pas de
+  fichier / requête non multipart, 413 au-delà de 25 Mo/fichier
+  (`CONVERTER_MAX_FILE_BYTES`), 415 format d'entrée non reconnu, 500 échec
+  de décodage. Limites multipart **par requête** (`request.parts({ limits })`)
+  — l'enregistrement du plugin reste à 10 Mo comme avant.
+- **Registre** : `image-converter` ajouté à `KNOWN_TOOLS` (désactivé par
+  défaut — l'admin l'active depuis `/admin`, section « outils/ »).
+- **Types partagés** (`shared/src/index.ts`) : `ImageOutputFormat`,
+  `ConvertOptions` (format, qualité 1–100, sans perte WebP/AVIF,
+  `maxWidth`/`maxHeight`, `stripMetadata`, `background`), `EstimateResponse`.
+  Déclarations locales `vendor.d.ts` pour `bmp-js` et `heic-convert` (pas de
+  types embarqués).
+- **Bugs corrigés pendant les tests** (trouvés par les tests, pas par
+  relecture) : pas de boucle RGB/ABGR confondus dans l'encodeur BMP (ne
+  marchait que pour 1 pixel) ; offsets de l'en-tête BMPFileHeader décalés
+  dans `wrapIcoDibAsBmp` (écriture hors bornes).
+- **Tests** : 31 nouveaux (`server/src/tools/converter/`) —
+  `errors.test.ts` (10 : 401 même avec corps complet, 400/413/415/500
+  français, requête non multipart, **confidentialité : ensemble des chemins
+  de `data/` inchangé et aucun fichier neuf dans `os.tmpdir()` après
+  estimate + convert**), `flows.test.ts` (11 : PNG → JPEG/WebP/AVIF/TIFF/GIF
+  re-décodés, WebP/AVIF sans perte, GIF animé → PNG, SVG → PNG pixel vérifié,
+  aller-retours BMP et ICO, réduction bornée, aplatissement fond coloré/blanc,
+  orientation EXIF gravée + métadonnées, **estimation exactement égale à la
+  conversion**, `Content-Disposition` générique), `units.test.ts` (10 :
+  octets magiques, conteneur ICO, pont BMP rouge/vert). **216 tests au total,
+  19 fichiers.**
+- **Décisions techniques** : sharp étiquette le conteneur AVIF « heif » dans
+  `metadata().format` (attendu, test ajusté) ; le HEIC ne peut pas être
+  testé automatiquement (`heic-convert` sait décoder mais pas encoder) →
+  vérification manuelle par l'utilisateur ; sondes ponctuelles
+  (`scripts/probe-*.mjs`, supprimées) ont validé les layouts `bmp-js` (ABGR
+  en 24 et 32 bits), `autoOrient`, `withMetadata({orientation: 1})` et le
+  rendu SVG.
+- Dépendances autorisées installées : `sharp@0.35.6`, `heic-convert@2.1.0`,
+  `bmp-js@0.1.0` (serveur uniquement).
+- Vérifié : `npm run typecheck` ✓, `npm test` **216/216** ✓.
+- Reste pour le convertisseur : client (phase 14 : ajout collage /
+  glisser-déposer / sélecteur, 50 fichiers/lot, réglages, estimation avec
+  debounce 300 ms, téléchargement au clic) puis ZIP navigateur `fflate`
+  (phase 15) ; vérification manuelle du HEIC.
+
+## Fait — socle d'activation des outils (section admin « outils/ »)
+
+Les outils pratiques de `/outils` sont désormais **activables par l'admin** :
+un outil désactivé est invisible pour tous, « comme s'il n'existait pas ».
+Le registre d'outils étant vide pour l'instant (socle demandé par
+l'utilisateur), la section admin affiche « aucun outil défini » ; chaque
+futur outil (convertisseur d'image, etc.) s'ajoute au registre et devient
+activable sans autre changement.
+
+- **Serveur** : `tools/registry.ts` (`ToolDefinition`, `KNOWN_TOOLS` vide,
+  `findTool`), `tools/db.ts` (table `tool_states` — migration
+  `006_tools.sql` ; une ligne par outil **activé**, upsert, absent =
+  désactivé), `tools/routes.ts` (`GET /api/tools` : seulement les outils
+  activés, session requise), `admin/tools.ts` (`GET /api/admin/tools` :
+  tout le registre avec état ; `PUT /api/admin/tools/:id {enabled}` : 404
+  outil inconnu, 400 corps invalide). Le registre est injectable par
+  dépendances (`AdminRoutesDeps.tools`, option `tools` de `buildEnv`) pour
+  les tests.
+- **Partagés** : `ToolDTO` (`id`, `label`, `description`, `enabled`) et
+  `SetToolEnabledBody`.
+- **Client** : section « outils/ » dans `/admin` (`components/AdminTools.tsx`
+  — interrupteur `role="switch"` par outil, état vide, erreurs françaises),
+  ajoutée sous « administrateurs/ » dans `AdminPage.tsx` ;
+  `client/src/tools-api.ts` (`listEnabled`) ; `ToolsPage.tsx` affiche
+  maintenant les outils renvoyés par `GET /api/tools` (état vide inchangé
+  tant que le registre est vide).
+- **Tests** : `admin/tools.test.ts` (6 : 401/403, liste désactivée par
+  défaut, activation/désactivation persistantes, 404/400, `GET /api/tools`
+  ne renvoie que les activés). **185 tests au total, 16 fichiers.**
+- Vérifié : `npm run typecheck` ✓, `npm test` **185/185** ✓, migration 006
+  appliquée à `data/app.db`, routes actives sur le serveur de dev (401 sans
+  session).
+
+## Fait — page outils/ (socle des futurs outils, demande utilisateur)
+
+Troisième mode de l'application, à côté de `chat/` et `roleplay/` : la page
+`/outils`, pour l'instant **vide d'outils** (socle pour un futur convertisseur
+d'image, etc.) :
+
+- `client/src/pages/ToolsPage.tsx` : coque identique aux autres modes —
+  en-tête `outils/` + sous-titre `└── outils pratiques (convertisseur
+  d'image, etc.)`, état vide DESIGN.md (icône `Wrench`, grand `outils/`,
+  « └── aucun outil pour l'instant »), tiroir mobile avec fil d'ariane
+  `└── outils/`.
+- `client/src/components/ToolsSidebar.tsx` : barre latérale sur le modèle de
+  `RoleplaySidebar` (label `outils/`, liste vide, statut du modèle,
+  utilisateur + bouton admin + déconnexion ; pas de bouton paramètres,
+  spécifique au role play).
+- `ModeTabs.tsx` : le sélecteur de mode gagne un troisième onglet `outils/`
+  (route `/outils`), visible depuis toutes les barres latérales ; type
+  `active` étendu à `"chat" | "roleplay" | "outils"`.
+- `App.tsx` : `/outils` (et `/outils/…`) → `ToolsPage`, avant le repli
+  `ChatPage`. Le serveur n'a pas bougé : en production le gestionnaire 404
+  renvoie déjà `index.html` pour toute route non `/api`, et Vite fait le
+  repli SPA en dev.
+- Vérifié : `npm run typecheck` et `npm test` passent (179 tests).
 
 ## Fait — glisser-déposer d'images dans toute la fenêtre (post-phase 06)
 
@@ -864,6 +1079,35 @@ touchée.
     l'indicateur `modèle/` suit le modèle actif. Passe visuelle 375 px de la
     page admin. Avec un vrai Ollama (sans `reasoning_content`, sans
     timings) : streaming, stop et affichage corrects, aucun bloc vide.
+   - Phase 13 (convertisseur, routes serveur) : activer
+     « convertisseur d'image » depuis `/admin` → section « outils/ », puis
+     vérifier les deux routes (ex. via une requête multipart ou l'interface
+     réseau) : une conversion PNG → JPEG/WebP/AVIF/TIFF/GIF/BMP/ICO, un SVG,
+     un fichier > 25 Mo (413), un fichier non image (415). **Vérification
+     manuelle du HEIC/HEIF** : `heic-convert` ne sait pas encoder, ce format
+     n'est donc pas testable automatiquement — convertir un vrai `.heic` à la
+     main. Vérifier aussi qu'aucun fichier n'apparaît dans `data/` ni dans le
+     dossier temporaire après des conversions.
+   - Phase 14 (convertisseur, client) : dans `/outils` (outil activé), ajouter
+     des images par **collage**, **glisser-déposer** (calque `déposer/` visible
+     pendant le survol, pas de navigation du navigateur) et **sélecteur** ;
+     dépasser 50 fichiers ou 25 Mo → seuls les fichiers en cause sont refusés
+     (bannière). Changer format/qualité → les estimations se recalculent seules
+     (~300 ms, « calcul… »), le total du lot est affiché ; une ligne convertie
+     affiche « avant → réel » avec bouton Télécharger actif, **rien ne se
+     télécharge sans clic** ; changer un réglage après conversion → « à
+     reconvertir » et téléchargement désactivé ; un fichier en échec affiche son
+     erreur sans bloquer les autres ; deux `photo.png` → `photo.jpg` et
+     `photo-2.jpg`. Passe visuelle 375 px (réglages et liste empilés).
+    - Phase 15 (ZIP, registre, sidebar) : convertir plusieurs images puis
+      « Tout télécharger (ZIP) » → un `images-converties.zip` propre,
+      fabriqué côté navigateur (aucune requête supplémentaire au serveur) ;
+      le bouton est grisé tant qu'aucune image convertie à jour n'existe ;
+      changer un réglage après conversion → le ZIP n'inclut que les images
+      à jour. Sidebar `/outils` : la liste affiche les outils activés et le
+      clic défile vers l'outil ; désactiver l'outil dans `/admin` → il
+      disparaît de la sidebar et de la page. Vérifier aussi l'interrupteur
+      admin dans les deux états (rond bien dans le bouton).
   - Post-phase 11 : dans une discussion RP, le sélecteur de persona affiche
     bien le nom du persona choisi (y compris le persona par défaut choisi
     explicitement) ; éditer un message de l'assistant (premier message ou
@@ -897,6 +1141,15 @@ touchée.
     suit les changements de branche et passe en rouge près de la limite.
 
 ## Décisions prises
+- Outils (socle) — un outil « existe » s'il figure au **registre du code**
+  (`server/src/tools/registry.ts`, `KNOWN_TOOLS`) : ce sont les développeurs
+  qui ajoutent les outils, pas les admins. La base ne stocke que l'**état
+  d'activation** (`tool_states`, une ligne par outil activé, upsert) : absent
+  = désactivé, donc **désactivé par défaut**. « Désactivé = invisible » est
+  appliqué côté serveur : `GET /api/tools` (page `/outils`) ne renvoie que
+  les activés, la page n'a aucune logique de filtrage. Le registre est vide
+  pour l'instant (choix utilisateur « socle seulement ») : la section admin
+  « outils/ » affiche « aucun outil défini » et attend le premier outil.
 - Phase 12 — `ADMIN_USERNAMES` est un **semis** des comptes admin au
   démarrage quand la liste est non vide (les noms listés passent admin) ;
   **aucune rétrogradation automatique**, car la gestion des droits se fait

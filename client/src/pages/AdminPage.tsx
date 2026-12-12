@@ -3,6 +3,7 @@ import { ArrowLeft, Plus } from "lucide-react";
 import type { ConnectionProfileDTO, LlmSelectionDTO } from "@chat-local/shared";
 import { adminApi } from "../admin-api";
 import { RequestError } from "../api";
+import { AdminTools } from "../components/AdminTools";
 import { AdminUsers } from "../components/AdminUsers";
 import { ProfileCard } from "../components/ProfileCard";
 import { ProfileEditor } from "../components/ProfileEditor";
@@ -25,9 +26,10 @@ type DetectedState =
 
 /**
  * Page administration (route `/admin`, phase 12) : profils de connexion,
- * sélection globale du modèle et comptes administrateurs. Le choix actif
- * s'applique immédiatement à tous les utilisateurs et toutes les conversations.
- * Réservée à `user.isAdmin` (la redirection est gérée dans `App.tsx`).
+ * sélection globale du modèle, comptes administrateurs et activation des
+ * outils pratiques. Le choix actif s'applique immédiatement à tous les
+ * utilisateurs et toutes les conversations. Réservée à `user.isAdmin` (la
+ * redirection est gérée dans `App.tsx`).
  */
 export function AdminPage() {
   const [profiles, setProfiles] = useState<ConnectionProfileDTO[] | null>(null);
@@ -141,7 +143,7 @@ export function AdminPage() {
           </button>
           <div>
             <h1 className="font-mono text-xl text-muted">admin/</h1>
-            <p className="font-mono text-xs text-muted">└── modèle, connexions et comptes</p>
+            <p className="font-mono text-xs text-muted">└── modèle, connexions, comptes et outils</p>
           </div>
         </div>
 
@@ -303,6 +305,9 @@ export function AdminPage() {
 
         {/* Comptes et droit administrateur (promotion/rétrogradation). */}
         <AdminUsers />
+
+        {/* Activation des outils pratiques (page `/outils`). */}
+        <AdminTools />
       </div>
 
       {editor !== undefined && (

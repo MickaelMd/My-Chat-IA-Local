@@ -1,12 +1,13 @@
 import { navigate } from "../router";
 
 /**
- * Sélecteur de mode en haut de la barre latérale : deux onglets mono `chat/`
- * et `roleplay/`, pilotés par la route (`/` = chat, `/roleplay…` = role
- * play). L'onglet actif est en `--text` avec un soulignement 1 px `--accent`,
- * l'autre en `--muted` (style DESIGN.md, aucune pillule).
+ * Sélecteur de mode en haut de la barre latérale : trois onglets mono `chat/`,
+ * `roleplay/` et `outils/`, pilotés par la route (`/` = chat, `/roleplay…` =
+ * role play, `/outils…` = outils). L'onglet actif est en `--text` avec un
+ * soulignement 1 px `--accent`, les autres en `--muted` (style DESIGN.md,
+ * aucune pillule).
  */
-export function ModeTabs({ active }: { active: "chat" | "roleplay" }) {
+export function ModeTabs({ active }: { active: "chat" | "roleplay" | "outils" }) {
   const tabClass = (isActive: boolean): string =>
     `border-b px-1 pb-1 font-mono text-xs transition-colors ${
       isActive
@@ -33,6 +34,15 @@ export function ModeTabs({ active }: { active: "chat" | "roleplay" }) {
         className={tabClass(active === "roleplay")}
       >
         roleplay/
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={active === "outils"}
+        onClick={() => navigate("/outils")}
+        className={tabClass(active === "outils")}
+      >
+        outils/
       </button>
     </div>
   );
