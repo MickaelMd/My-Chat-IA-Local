@@ -3,8 +3,9 @@
  * shared (`computeImageLayout`, calculée par la feuille), **déplaçable en
  * direct** (dnd-kit : l'image suit le curseur via le DragOverlay ; même page →
  * décalage, autre page → déplacement), sélectionnée au clic, **tournable à la
- * souris** (poignées de rotation hors des quatre coins : angle libre autour du
- * centre, aimantation aux quarts de tour à moins de 4°) ou par les boutons
+ * souris** (poignées de rotation hors des quatre coins, curseur en cercle :
+ * angle libre autour du centre, aimantation aux quarts de tour à moins de 4°)
+ * ou par les boutons
  * ±90° de la barre d'outils, et redimensionnable par ses poignées de coin
  * (hors mode « personnalisée » → bascule en mode personnalisé ; proportions
  * verrouillées par défaut ; deltas projetés dans les axes de l'image tournée).
@@ -19,6 +20,7 @@ import {
   type ImageLayout,
   type ImagePlacement,
 } from "@chat-local/shared";
+import { ROTATE_CURSOR } from "../cursors";
 import type { PdfImage } from "../types";
 
 /** Poignée : coin de l'image et signe du décalage horizontal/vertical. */
@@ -249,7 +251,7 @@ export function ImageLayer({
                 right: corner.hx === 1 ? -ROTATE_HANDLE_OFFSET : undefined,
                 top: corner.hy === -1 ? -ROTATE_HANDLE_OFFSET : undefined,
                 bottom: corner.hy === 1 ? -ROTATE_HANDLE_OFFSET : undefined,
-                cursor: "grab",
+                cursor: ROTATE_CURSOR,
                 touchAction: "none",
               }}
             />
