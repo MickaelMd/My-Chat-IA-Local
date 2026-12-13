@@ -3,8 +3,9 @@
  * shared (`computeImageLayout`, calculée par la feuille), **déplaçable en
  * direct** (dnd-kit : l'image suit le curseur via le DragOverlay ; même page →
  * décalage, autre page → déplacement), sélectionnée au clic, **tournable à la
- * souris** (poignées de rotation hors des quatre coins, curseur en cercle :
- * angle libre autour du centre, aimantation aux quarts de tour à moins de 4°)
+ * souris** (poignées de rotation hors des quatre coins, curseur de rotation
+ * fléchée façon Photoshop : angle libre autour du centre, aimantation aux
+ * quarts de tour à moins de 4°)
  * ou par les boutons
  * ±90° de la barre d'outils, et redimensionnable par ses poignées de coin
  * (hors mode « personnalisée » → bascule en mode personnalisé ; proportions

@@ -39,8 +39,9 @@ conserve l'offset.
   (`Thumbnails`) et aperçu de glisser (`DragPreview`) alignés sur la même
   technique ; pourcentage de « taille réelle » sur les dimensions natives
   **non tournées**, angle courant affiché arrondi ; au survol des poignées de
-  rotation, le curseur « main » laisse place à un **cercle** personnalisé
-  (data-URI SVG dans `cursors.ts`, repli « grab » si non supporté).
+  rotation, le curseur « main » laisse place à un **curseur de rotation façon
+  Photoshop** (flèche courbe en cercle, data-URI SVG dans `cursors.ts`, repli
+  « grab » si non supporté).
 - **PDF** : `encodeViaCanvas` réencode aux pixels cibles de la boîte
   englobante tournée (l'image non tournée y est dessinée, tournée autour du
   centre) ; `pdf-build.ts` intègre cette image **centrée sur le rectangle
