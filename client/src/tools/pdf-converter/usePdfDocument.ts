@@ -24,6 +24,7 @@ import {
   withPlacement,
   withoutImage,
   withoutPage,
+  resetPageOrientations,
 } from "./document-actions";
 import type { PdfDocument, RejectionBanner } from "./types";
 
@@ -171,6 +172,11 @@ export function usePdfDocument(): PdfDocumentApi {
   const updateSettings = useCallback(
     (patch: Partial<PdfDocumentSettings>): void => {
       setSettings((current) => ({ ...current, ...patch }));
+      // Changer l'orientation globale réinitialise les surcharges par page :
+      // toutes les pages suivent le nouveau réglage, boutons remis en repos.
+      if (patch.orientation !== undefined) {
+        setDoc((current) => resetPageOrientations(current));
+      }
     },
     [],
   );

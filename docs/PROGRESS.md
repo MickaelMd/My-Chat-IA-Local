@@ -26,6 +26,10 @@ fois à la feuille, aux miniatures, à la barre d'outils image, à l'aperçu de
 glisser et à la génération PDF (`pdf-build.ts`) — l'aperçu correspond toujours
 au PDF final. Dupliquer une page copie son orientation. Refactor au passage :
 zone « à vide » extraite dans `EmptyDropZone.tsx` (fichiers < 250 lignes).
+**Changer l'orientation globale réinitialise les surcharges par page**
+(`resetPageOrientations`) : toutes les pages suivent le nouveau réglage et les
+boutons d'orientation reviennent en repos (plus de bouton « bleu activé »
+orphelin).
 
 ## Fait — convertisseur PDF : miniatures alignées sur les pages (correctif)
 

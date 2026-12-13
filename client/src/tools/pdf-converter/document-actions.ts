@@ -252,3 +252,16 @@ export function settingsForPage(
 export function pageOfImage(doc: PdfDocument, imageId: string): PdfPage | null {
   return doc.pages.find((page) => page.imageIds.includes(imageId)) ?? null;
 }
+
+/**
+ * Réinitialise les surcharges d'orientation de **toutes** les pages (elles
+ * suivent de nouveau le réglage global). Appelée quand l'orientation globale
+ * change : plus de bouton « bleu activé » orphelin du nouveau réglage.
+ */
+export function resetPageOrientations(doc: PdfDocument): PdfDocument {
+  if (doc.pages.every((page) => page.orientation === null)) return doc;
+  return {
+    ...doc,
+    pages: doc.pages.map((page) => ({ ...page, orientation: null })),
+  };
+}
