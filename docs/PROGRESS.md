@@ -13,6 +13,17 @@ de l'assistant **réservée au role play**, envoi « continue » à vide en RP,
 glisser-déposer d'images dans toute la fenêtre (post-phase 06) — restent les
 vérifications humaines listées dans « Reste ».
 
+## Fait — convertisseur PDF : miniatures alignées sur les pages (correctif)
+
+Les deux colonnes (miniatures « pages/ » et feuilles « page/ ») dérivaient
+verticalement au fil des pages (hauteurs de blocs différentes). Chaque
+miniature est désormais posée **dans la ligne de sa page** (colonne gauche
+fixe de 80 px + feuille centrée à droite) : l'alignement est garanti par
+construction. `Thumbnails.tsx` devient `PageThumbnail` (composant par page) ;
+le tri par glisser-déposer des miniatures et la navigation au clic sont
+conservés (`SortableContext` englobe les lignes). `PageSheet` porte
+désormais `maxWidth` sur sa racine (en-tête + feuille alignés).
+
 ## Fait — phase 17 : convertisseur images → PDF, multi-images par page
 
 La phase A (une image par page) étant acquise, la liste `PdfPage.imageIds`

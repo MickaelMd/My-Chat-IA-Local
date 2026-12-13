@@ -88,7 +88,11 @@ export function PageSheet({
   };
 
   return (
-    <div className="flex flex-col gap-1" id={`page-sheet-${page.id}`}>
+    <div
+      className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-1"
+      style={{ maxWidth: MAX_SHEET_WIDTH }}
+      id={`page-sheet-${page.id}`}
+    >
       <div className="flex items-center justify-between px-0.5">
         <span className="font-mono text-[11px] text-muted">page/</span>
         <div className="flex items-center gap-1">
@@ -135,7 +139,6 @@ export function PageSheet({
         }}
         className="relative w-full overflow-hidden border"
         style={{
-          maxWidth: MAX_SHEET_WIDTH,
           aspectRatio: `${pageSize.width} / ${pageSize.height}`,
           backgroundColor: settings.backgroundColor,
           borderColor:

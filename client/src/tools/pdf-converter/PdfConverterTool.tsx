@@ -20,7 +20,7 @@ import { usePdfDocument } from "./usePdfDocument";
 import { usePdfDrag } from "./usePdfDrag";
 import { usePdfEstimate } from "./estimate";
 import { PageSheet } from "./components/PageSheet";
-import { Thumbnails } from "./components/Thumbnails";
+import { PageThumbnail } from "./components/Thumbnails";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SettingsDrawer } from "./components/SettingsDrawer";
 import { ToolHeader } from "./components/ToolHeader";
@@ -178,23 +178,7 @@ export function PdfConverterTool() {
             <SettingsPanel settings={settings} onChange={api.updateSettings} />
           </div>
 
-          {doc.pages.length > 0 && (
-            <div className="hidden shrink-0 md:block">
-              <p className="mb-2 font-mono text-[11px] text-muted">pages/</p>
-              <SortableContext
-                items={doc.pages.map((page) => page.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                <Thumbnails
-                  doc={doc}
-                  settings={settings}
-                  onNavigate={navigateToPage}
-                />
-              </SortableContext>
-            </div>
-          )}
-
-          <div className="flex min-w-0 flex-1 flex-col items-center gap-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
             {doc.pages.length === 0 ? (
               <button
                 type="button"
@@ -208,22 +192,39 @@ export function PdfConverterTool() {
                 </span>
               </button>
             ) : (
-              doc.pages.map((page) => (
-                <PageSheet
-                  key={page.id}
-                  page={page}
-                  images={imagesOfPage(doc, page.id)}
-                  settings={settings}
-                  selectedImageId={selectedImageId}
-                  fileDragOver={dropPageId === page.id}
-                  onFileDragChange={setDropPageId}
-                  onSelectImage={api.selectImage}
-                  onPlacementChange={api.updatePlacement}
-                  onScaleChange={drag.handleScaleChange}
-                  onDuplicate={() => api.duplicatePage(page.id)}
-                  onRemove={() => api.removePage(page.id)}
-                />
-              ))
+              <SortableContext
+                items={doc.pages.map((page) => page.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {/* Une ligne par page : miniature (colonne gauche) + feuille,
+                    alignées verticalement ; la miniature reste triable. */}
+                {doc.pages.map((page, index) => (
+                  <div key={page.id} className="flex items-start gap-4">
+                    <div className="hidden w-[80px] shrink-0 md:block">
+                      <PageThumbnail
+                        pageId={page.id}
+                        index={index}
+                        doc={doc}
+                        settings={settings}
+                        onNavigate={navigateToPage}
+                      />
+                    </div>
+                    <PageSheet
+                      page={page}
+                      images={imagesOfPage(doc, page.id)}
+                      settings={settings}
+                      selectedImageId={selectedImageId}
+                      fileDragOver={dropPageId === page.id}
+                      onFileDragChange={setDropPageId}
+                      onSelectImage={api.selectImage}
+                      onPlacementChange={api.updatePlacement}
+                      onScaleChange={drag.handleScaleChange}
+                      onDuplicate={() => api.duplicatePage(page.id)}
+                      onRemove={() => api.removePage(page.id)}
+                    />
+                  </div>
+                ))}
+              </SortableContext>
             )}
           </div>
         </div>

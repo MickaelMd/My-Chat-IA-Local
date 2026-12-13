@@ -1,8 +1,9 @@
 /**
- * Colonne de miniatures (phase 16) : navigation par clic (défilement vers la
- * feuille) et réordonnancement des pages par glisser-déposer (dnd-kit).
- * Chaque miniature reproduit la page (ratio, fond, rectangles d'images) —
- * mêmes calculs que la feuille et le PDF.
+ * Miniature d'une page (phases 16 → 17) : navigation par clic (défilement
+ * vers la feuille) et réordonnancement des pages par glisser-déposer
+ * (dnd-kit). Elle reproduit la page (ratio, fond, rectangles d'images) —
+ * mêmes calculs que la feuille et le PDF. Posée dans la colonne gauche de
+ * la ligne de sa page, elle reste alignée avec la feuille correspondante.
  */
 
 import { useSortable } from "@dnd-kit/sortable";
@@ -13,30 +14,7 @@ import {
 } from "@chat-local/shared";
 import type { PdfDocument } from "../types";
 
-interface ThumbnailsProps {
-  doc: PdfDocument;
-  settings: PdfDocumentSettings;
-  onNavigate: (pageId: string) => void;
-}
-
-export function Thumbnails({ doc, settings, onNavigate }: ThumbnailsProps) {
-  return (
-    <ul className="flex flex-col gap-2">
-      {doc.pages.map((page, index) => (
-        <ThumbnailItem
-          key={page.id}
-          pageId={page.id}
-          index={index}
-          doc={doc}
-          settings={settings}
-          onNavigate={onNavigate}
-        />
-      ))}
-    </ul>
-  );
-}
-
-interface ThumbnailItemProps {
+interface PageThumbnailProps {
   pageId: string;
   index: number;
   doc: PdfDocument;
@@ -44,13 +22,14 @@ interface ThumbnailItemProps {
   onNavigate: (pageId: string) => void;
 }
 
-function ThumbnailItem({
+/** Miniature triable d'une page (colonne gauche de la ligne de la page). */
+export function PageThumbnail({
   pageId,
   index,
   doc,
   settings,
   onNavigate,
-}: ThumbnailItemProps) {
+}: PageThumbnailProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: pageId, data: { kind: "page", pageId } });
   const page = doc.pages.find((item) => item.id === pageId);
@@ -63,7 +42,7 @@ function ThumbnailItem({
   const scale = thumbWidth / pageSize.width;
 
   return (
-    <li
+    <div
       ref={setNodeRef}
       style={{
         // Transformation du glisser (équivalent de CSS.Transform.toString).
@@ -111,6 +90,6 @@ function ThumbnailItem({
         </span>
         <span className="font-mono text-[10px] text-muted">{index + 1}</span>
       </button>
-    </li>
+    </div>
   );
 }
