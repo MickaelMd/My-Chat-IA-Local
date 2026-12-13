@@ -196,10 +196,12 @@ export function PdfConverterTool() {
                 items={doc.pages.map((page) => page.id)}
                 strategy={verticalListSortingStrategy}
               >
-                {/* Une ligne par page : miniature (colonne gauche) + feuille,
-                    alignées verticalement ; la miniature reste triable. */}
+                {/* Une ligne par page : miniature (colonne gauche) + feuille.
+                    `items-center` : la miniature se centre verticalement sur
+                    sa feuille (et non sur l'en-tête « page/ ») ; la miniature
+                    reste triable. */}
                 {doc.pages.map((page, index) => (
-                  <div key={page.id} className="flex items-start gap-4">
+                  <div key={page.id} className="flex items-center gap-4">
                     <div className="hidden w-[80px] shrink-0 md:block">
                       <PageThumbnail
                         pageId={page.id}

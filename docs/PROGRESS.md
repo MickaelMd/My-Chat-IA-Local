@@ -25,6 +25,8 @@ glisser-déposer des miniatures et la navigation au clic sont conservés
 racine ; la feuille est **collée à gauche, juste après sa miniature**
 (`mx-auto`/`flex-1` retirés — ils la centraient loin de la miniature) et
 réduite à **480 px** de large (demande utilisateur : « un peu trop grosse »).
+La miniature est centrée **verticalement sur sa feuille** (`items-center` :
+auparavant elle s'alignait sur l'en-tête « page/ », au-dessus de la feuille).
 
 ## Fait — phase 17 : convertisseur images → PDF, multi-images par page
 
