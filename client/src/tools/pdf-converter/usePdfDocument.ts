@@ -1,20 +1,20 @@
 /**
- * État du document PDF (phase 16) : pages, images, réglages — **100 % en
- * mémoire** (un rechargement repart de zéro). Les transformations vivent
+ * État du document PDF (phases 16 → 17) : pages, images, réglages — **100 %
+ * en mémoire** (un rechargement repart de zéro). Les transformations vivent
  * dans `document-actions.ts` (fonctions pures) ; le hook gère l'état,
  * l'ajout asynchrone (décodage) et la révocation des URLs de prévisualisation.
  */
 
 import { useCallback, useMemo, useState } from "react";
 import type { ImagePlacement, PdfDocumentSettings } from "@chat-local/shared";
-import { newId } from "../converter/logic";
-import { validateIncoming } from "../converter/add-files";
-import { decodeImageSize } from "./images";
+import { decodeFiles } from "./images";
 import { DEFAULT_PDF_SETTINGS } from "./settings";
 import {
   withDuplicatedPage,
   withEmptyPage,
   withImageOnPage,
+  withImageZOrder,
+  withImagesOnPage,
   withLockAspect,
   withMovedPage,
   withNewImages,
@@ -23,37 +23,30 @@ import {
   withoutImage,
   withoutPage,
 } from "./document-actions";
-import type { PdfDocument, PdfImage, RejectionBanner } from "./types";
-
-/** Placement initial d'une image : mode « ajuster », sans décalage. */
-function initialPlacement(width: number, height: number): ImagePlacement {
-  return {
-    sourceWidth: width,
-    sourceHeight: height,
-    fitMode: "fit",
-    customWidth: null,
-    customHeight: null,
-    offsetX: 0,
-    offsetY: 0,
-  };
-}
+import type { PdfDocument, RejectionBanner } from "./types";
 
 export interface PdfDocumentApi {
   doc: PdfDocument;
   settings: PdfDocumentSettings;
   rejections: RejectionBanner;
   selectedImageId: string | null;
+  /** Ajoute des fichiers, **une page par image** (collage, sélecteur, dépôt hors page). */
   addFiles: (files: readonly File[]) => Promise<void>;
+  /** Dépôt sur une feuille : les images s'**empilent toutes sur cette page**. */
+  addFilesToPage: (files: readonly File[], pageId: string) => Promise<void>;
   dismissRejections: () => void;
   addEmptyPage: () => void;
   addPageWithImage: (imageId: string) => void;
   removePage: (pageId: string) => void;
   duplicatePage: (pageId: string) => void;
   movePage: (fromId: string, toId: string) => void;
-  /** Déplace une image vers une page (phase A : elle quitte l'ancienne). */
+  /** Déplace une image vers une page (elle quitte l'ancienne). */
   moveImageToPage: (imageId: string, pageId: string) => void;
   removeImage: (imageId: string) => void;
   updatePlacement: (imageId: string, patch: Partial<ImagePlacement>) => void;
+  /** Superposition : premier plan / arrière-plan dans la page de l'image. */
+  bringToFront: (imageId: string) => void;
+  sendToBack: (imageId: string) => void;
   /** Verrou de proportions (état client, hors mise en page shared). */
   setLockAspect: (imageId: string, locked: boolean) => void;
   selectImage: (imageId: string | null) => void;
@@ -69,41 +62,33 @@ export function usePdfDocument(): PdfDocumentApi {
   const [rejections, setRejections] = useState<RejectionBanner>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
-  /** Ajout (collage, dépôt, sélecteur) : décodage puis une page par image. */
+  /** Ajout (collage, sélecteur, dépôt hors page) : une page par image. */
   const addFiles = useCallback(async (files: readonly File[]): Promise<void> => {
-    const validation = validateIncoming(files, 0, new Set());
-    const failures: string[] = validation.rejected.map(
-      (item) => `${item.name} (${item.reason})`,
-    );
-    const newImages: PdfImage[] = [];
-
-    for (const file of validation.accepted) {
-      const size = await decodeImageSize(file);
-      if (size === null) {
-        failures.push(`${file.name} (format illisible par le navigateur)`);
-        continue;
-      }
-      newImages.push({
-        id: newId(),
-        file,
-        previewUrl: URL.createObjectURL(file),
-        sourceWidth: size.width,
-        sourceHeight: size.height,
-        lockAspect: true,
-        placement: initialPlacement(size.width, size.height),
-      });
+    const { images, failures } = await decodeFiles(files);
+    if (images.length > 0) {
+      setDoc((current) => withNewImages(current, images));
+      setSelectedImageId(images[images.length - 1].id);
     }
-
-    if (newImages.length > 0) {
-      setDoc((current) => withNewImages(current, newImages));
-      setSelectedImageId(newImages[newImages.length - 1].id);
-    }
-    setRejections(
-      failures.length === 0
-        ? null
-        : `${failures.length} fichier(s) refusé(s) : ${failures.join(", ")}.`,
-    );
+    setRejections(rejectionBanner(failures));
   }, []);
+
+  /** Dépôt sur une feuille : tout s'empile sur cette page (repli : pages
+   * neuves si la page visée a disparu pendant le décodage). */
+  const addFilesToPage = useCallback(
+    async (files: readonly File[], pageId: string): Promise<void> => {
+      const { images, failures } = await decodeFiles(files);
+      if (images.length > 0) {
+        setDoc((current) =>
+          current.pages.some((page) => page.id === pageId)
+            ? withImagesOnPage(current, images, pageId)
+            : withNewImages(current, images),
+        );
+        setSelectedImageId(images[images.length - 1].id);
+      }
+      setRejections(rejectionBanner(failures));
+    },
+    [],
+  );
 
   const dismissRejections = useCallback((): void => setRejections(null), []);
 
@@ -144,6 +129,14 @@ export function usePdfDocument(): PdfDocumentApi {
     setSelectedImageId((current) => (current === imageId ? null : current));
   }, []);
 
+  const bringToFront = useCallback((imageId: string): void => {
+    setDoc((current) => withImageZOrder(current, imageId, "front"));
+  }, []);
+
+  const sendToBack = useCallback((imageId: string): void => {
+    setDoc((current) => withImageZOrder(current, imageId, "back"));
+  }, []);
+
   const updatePlacement = useCallback(
     (imageId: string, patch: Partial<ImagePlacement>): void => {
       setDoc((current) => withPlacement(current, imageId, patch));
@@ -173,6 +166,7 @@ export function usePdfDocument(): PdfDocumentApi {
       rejections,
       selectedImageId,
       addFiles,
+      addFilesToPage,
       dismissRejections,
       addEmptyPage,
       addPageWithImage,
@@ -182,6 +176,8 @@ export function usePdfDocument(): PdfDocumentApi {
       moveImageToPage,
       removeImage,
       updatePlacement,
+      bringToFront,
+      sendToBack,
       setLockAspect,
       selectImage,
       updateSettings,
@@ -192,6 +188,7 @@ export function usePdfDocument(): PdfDocumentApi {
       rejections,
       selectedImageId,
       addFiles,
+      addFilesToPage,
       dismissRejections,
       addEmptyPage,
       addPageWithImage,
@@ -201,11 +198,20 @@ export function usePdfDocument(): PdfDocumentApi {
       moveImageToPage,
       removeImage,
       updatePlacement,
+      bringToFront,
+      sendToBack,
       setLockAspect,
       selectImage,
       updateSettings,
     ],
   );
+}
+
+/** Bannière de refus en français (`null` si aucun refus). */
+function rejectionBanner(failures: readonly string[]): RejectionBanner {
+  return failures.length === 0
+    ? null
+    : `${failures.length} fichier(s) refusé(s) : ${failures.join(", ")}.`;
 }
 
 /** Révoque l'URL de prévisualisation d'une image (mémoire navigateur). */

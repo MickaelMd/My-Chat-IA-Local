@@ -4,7 +4,7 @@ Un clone de ChatGPT **100 % local** branché sur un modèle servi par [llama.cpp
 
 - 💬 **Chat** : réponses en streaming, arrêteable, arbres de conversations avec branches (‹ 1/2 ›), images jointes (glisser-déposer), rendu Markdown + coloration de code, bloc « raisonnement » du modèle.
 - 🎭 **Role play** : discutez avec des personnages créés par vos soins (façon Character.AI) — description, dialogues d'exemple, premier message, avatars, personas joueur, instructions globales avec `{{char}}` / `{{user}}`.
-- 🖼️ **Outils** (page `/outils`) : liste des outils activés, chacun avec sa **page dédiée**. Convertisseur d'image **entièrement local et sans état** — aucune image n'est conservée côté serveur ; ZIP multi-fichiers fabriqué dans le navigateur. Convertisseur **images → PDF** 100 % navigateur (aperçu fidèle, réordonnancement, allègement au choix) — aucune image n'est envoyée au serveur.
+- 🖼️ **Outils** (page `/outils`) : liste des outils activés, chacun avec sa **page dédiée**. Convertisseur d'image **entièrement local et sans état** — aucune image n'est conservée côté serveur ; ZIP multi-fichiers fabriqué dans le navigateur. Convertisseur **images → PDF** 100 % navigateur (aperçu fidèle, multi-images par page, réordonnancement, allègement au choix) — aucune image n'est envoyée au serveur.
 - 🛠️ **Administration** : profils de connexion (plusieurs serveurs/models), choix du modèle actif à chaud, gestion des comptes (promotion admin, bans temporaires, suppression, recherche, dernière activité), activation des outils.
 - 👥 **Multi-utilisateur** simple : chaque compte ne voit que ses conversations.
 - 🇫🇷 Interface en **français**, thème sombre, responsive (macOS + Windows).
@@ -184,13 +184,15 @@ npm run dev
   parallèle ; ZIP multi-fichiers.
 - **Convertisseur images → PDF** : assembler des images en PDF **entièrement
   dans le navigateur** — aucune route serveur, aucune image envoyée, rien de
-  conservé. Ajout par collage, glisser-déposer ou sélecteur (chaque image crée
-  sa page) ; formats A3/A4/A5/Letter/Legal/taille de l'image, orientation,
-  marges, fond ; déplacement et redimensionnement des images sur l'aperçu ;
-  miniatures réordonnables ; « alléger le pdf » (résolution maximale, qualité
-  JPEG, préréglages impression/équilibré/allégé) ; poids estimé par
-  génération réelle ; téléchargement uniquement au clic. L'aperçu utilise la
-  même fonction pure de mise en page que la génération (`shared/`).
+  conservé. Ajout par collage, glisser-déposer ou sélecteur ; déposer des
+  fichiers **sur une page les empile toutes dessus** (multi-images par page,
+  ordre de superposition réglable « premier plan / arrière-plan »), ailleurs
+  une page par image ; formats A3/A4/A5/Letter/Legal/taille de l'image,
+  orientation, marges, fond ; déplacement et redimensionnement des images sur
+  l'aperçu ; miniatures réordonnables ; « alléger le pdf » (résolution
+  maximale, qualité JPEG, préréglages impression/équilibré/allégé) ; poids
+  estimé par génération réelle ; téléchargement uniquement au clic. L'aperçu
+  utilise la même fonction pure de mise en page que la génération (`shared/`).
 - **Entièrement local et sans état** : le fichier arrive en mémoire, est
   converti en mémoire, le résultat repart dans la réponse — **rien n'est
   conservé côté serveur** (pas de disque, pas de base, pas de cache) et le

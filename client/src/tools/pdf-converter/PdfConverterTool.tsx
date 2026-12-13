@@ -1,10 +1,12 @@
 /**
- * Convertisseur images → PDF (phase 16) : **100 % navigateur** — aucune image
- * n'est envoyée au serveur, rien n'est conservé (aucune route). Ajout par
- * collage, glisser-déposer (calque `déposer/`) ou sélecteur ; pages en
- * feuilles + miniatures réordonnables ; images déplaçables/redimensionnables
- * sur l'aperçu ; poids estimé (génération réelle, debounce 500 ms) ;
- * téléchargement **uniquement au clic**.
+ * Convertisseur images → PDF (phases 16 → 17) : **100 % navigateur** — aucune
+ * image n'est envoyée au serveur, rien n'est conservé (aucune route). Ajout
+ * par collage, glisser-déposer (calque `déposer/`) ou sélecteur ; déposer des
+ * fichiers **sur une page les empile toutes dessus**, ailleurs une page par
+ * image ; pages en feuilles + miniatures réordonnables ; images
+ * déplaçables/redimensionnables sur l'aperçu avec ordre de superposition ;
+ * poids estimé (génération réelle, debounce 500 ms) ; téléchargement
+ * **uniquement au clic**.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +15,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { computeImageLayout, pdfFileName } from "@chat-local/shared";
 import { downloadBlob } from "../converter/downloads";
 import { buildPdf } from "./pdf-build";
+import { imagesOfPage } from "./document-actions";
 import { usePdfDocument } from "./usePdfDocument";
 import { usePdfDrag } from "./usePdfDrag";
 import { usePdfEstimate } from "./estimate";
@@ -23,7 +26,6 @@ import { SettingsDrawer } from "./components/SettingsDrawer";
 import { ToolHeader } from "./components/ToolHeader";
 import { ImageToolbar } from "./components/ImageToolbar";
 import { DragPreview } from "./components/DragPreview";
-import type { PdfDocument, PdfImage } from "./types";
 
 export function PdfConverterTool() {
   const api = usePdfDocument();
@@ -33,6 +35,8 @@ export function PdfConverterTool() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
   const [dragging, setDragging] = useState(false);
+  // Feuille survolée par un fichier glissé (null sinon) : le dépôt l'empile.
+  const [dropPageId, setDropPageId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -95,12 +99,25 @@ export function PdfConverterTool() {
           event.preventDefault();
           dragDepthRef.current = 0;
           setDragging(false);
-          void addFiles(Array.from(event.dataTransfer.files));
+          const targetPageId = dropPageId;
+          setDropPageId(null);
+          const files = Array.from(event.dataTransfer.files);
+          if (files.length === 0) return;
+          // Sur une feuille : tout s'empile ; ailleurs : une page par image.
+          if (targetPageId !== null) {
+            void api.addFilesToPage(files, targetPageId);
+          } else {
+            void addFiles(files);
+          }
         }}
       >
-        {dragging && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-[3px] border-2 border-dashed border-accent bg-bg/85">
+        {dragging && dropPageId === null && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1 rounded-[3px] border-2 border-dashed border-accent bg-bg/85">
             <span className="font-mono text-sm text-accent">déposer/</span>
+            <span className="font-mono text-[11px] text-muted">
+              └── sur une page : les images s'empilent · ailleurs : une page
+              par image
+            </span>
           </div>
         )}
 
@@ -150,6 +167,8 @@ export function PdfConverterTool() {
             settings={settings}
             onPlacementChange={(patch) => api.updatePlacement(selectedImage.id, patch)}
             onToggleLock={(locked) => api.setLockAspect(selectedImage.id, locked)}
+            onBringToFront={() => api.bringToFront(selectedImage.id)}
+            onSendToBack={() => api.sendToBack(selectedImage.id)}
             onRemove={() => api.removeImage(selectedImage.id)}
           />
         )}
@@ -196,6 +215,8 @@ export function PdfConverterTool() {
                   images={imagesOfPage(doc, page.id)}
                   settings={settings}
                   selectedImageId={selectedImageId}
+                  fileDragOver={dropPageId === page.id}
+                  onFileDragChange={setDropPageId}
                   onSelectImage={api.selectImage}
                   onPlacementChange={api.updatePlacement}
                   onScaleChange={drag.handleScaleChange}
@@ -233,13 +254,4 @@ export function PdfConverterTool() {
       )}
     </DndContext>
   );
-}
-
-/** Images d'une page, dans l'ordre de superposition (fond → premier plan). */
-function imagesOfPage(doc: PdfDocument, pageId: string): PdfImage[] {
-  const page = doc.pages.find((item) => item.id === pageId);
-  if (page === undefined) return [];
-  return page.imageIds
-    .map((id) => doc.images.find((image) => image.id === id))
-    .filter((image): image is PdfImage => image !== undefined);
 }

@@ -1,7 +1,8 @@
 /**
- * Barre d'outils de l'image sélectionnée (phase 16) : modes de taille,
- * boutons d'alignement, curseur de taille en pourcentage, case « verrouiller
- * les proportions » et suppression. Les décalages d'alignement sont calculés
+ * Barre d'outils de l'image sélectionnée (phases 16 → 17) : modes de taille,
+ * boutons d'alignement, **superposition** (premier plan / arrière-plan dans
+ * la page), curseur de taille en pourcentage, case « verrouiller les
+ * proportions » et suppression. Les décalages d'alignement sont calculés
  * depuis la mise en page courante (même fonction pure que le PDF).
  */
 
@@ -13,7 +14,7 @@ import {
   type ImagePlacement,
   type PdfDocumentSettings,
 } from "@chat-local/shared";
-import { Trash2 } from "lucide-react";
+import { BringToFront, SendToBack, Trash2 } from "lucide-react";
 import { FIT_MODE_LABELS } from "../settings";
 import type { PdfImage } from "../types";
 
@@ -25,6 +26,8 @@ interface ImageToolbarProps {
   settings: PdfDocumentSettings;
   onPlacementChange: (patch: Partial<ImagePlacement>) => void;
   onToggleLock: (locked: boolean) => void;
+  onBringToFront: () => void;
+  onSendToBack: () => void;
   onRemove: () => void;
 }
 
@@ -34,6 +37,8 @@ export function ImageToolbar({
   settings,
   onPlacementChange,
   onToggleLock,
+  onBringToFront,
+  onSendToBack,
   onRemove,
 }: ImageToolbarProps) {
   const { rect, page } = layout;
@@ -106,6 +111,28 @@ export function ImageToolbar({
             {label}
           </button>
         ))}
+      </div>
+
+      <div className="flex items-center gap-1">
+        <span className="font-mono text-[11px] text-muted">superposer/</span>
+        <button
+          type="button"
+          onClick={onSendToBack}
+          title="Passer à l'arrière-plan de la page"
+          aria-label="Passer à l'arrière-plan de la page"
+          className="rounded-[3px] border border-border px-2 py-1 text-muted hover:text-accent"
+        >
+          <SendToBack size={12} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={onBringToFront}
+          title="Passer au premier plan de la page"
+          aria-label="Passer au premier plan de la page"
+          className="rounded-[3px] border border-border px-2 py-1 text-muted hover:text-accent"
+        >
+          <BringToFront size={12} aria-hidden />
+        </button>
       </div>
 
       <div className="flex min-w-40 flex-1 items-center gap-2">

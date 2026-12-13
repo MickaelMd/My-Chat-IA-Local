@@ -1,10 +1,14 @@
 /**
- * Décodage des images ajoutées (phase 16) : `createImageBitmap` lit tout ce
- * que le navigateur comprend (JPEG, PNG, WebP, AVIF, GIF, BMP, SVG…). Un
- * format illisible (HEIC par exemple) renvoie `null` → message clair par
- * fichier, sans bloquer les autres. **Aucun envoi réseau** : tout se passe
- * dans le navigateur.
+ * Décodage des images ajoutées (phases 16 → 17) : `createImageBitmap` lit
+ * tout ce que le navigateur comprend (JPEG, PNG, WebP, AVIF, GIF, BMP,
+ * SVG…). Un format illisible (HEIC par exemple) renvoie un refus → message
+ * clair par fichier, sans bloquer les autres. **Aucun envoi réseau** : tout
+ * se passe dans le navigateur.
  */
+
+import { newId } from "../converter/logic";
+import { validateIncoming } from "../converter/add-files";
+import type { PdfImage } from "./types";
 
 /** Dimensions natives d'une image décodable, sinon `null`. */
 export interface DecodedSize {
@@ -37,4 +41,53 @@ export function loadImageElement(url: string): Promise<HTMLImageElement | null> 
     image.onerror = (): void => resolve(null);
     image.src = url;
   });
+}
+
+/** Résultat du décodage d'un lot : images lisibles + raisons de refus. */
+export interface DecodedFiles {
+  images: PdfImage[];
+  /** Un message français par fichier refusé. */
+  failures: string[];
+}
+
+/**
+ * Valide puis décode un lot de fichiers (collage, dépôt, sélecteur) : une
+ * `PdfImage` par fichier lisible, avec un placement initial (mode « ajuster »,
+ * centré, proportions verrouillées). Chaque refus est signalé sans bloquer
+ * les autres fichiers du lot.
+ */
+export async function decodeFiles(
+  files: readonly File[],
+): Promise<DecodedFiles> {
+  const validation = validateIncoming(files, 0, new Set());
+  const failures: string[] = validation.rejected.map(
+    (item) => `${item.name} (${item.reason})`,
+  );
+  const images: PdfImage[] = [];
+
+  for (const file of validation.accepted) {
+    const size = await decodeImageSize(file);
+    if (size === null) {
+      failures.push(`${file.name} (format illisible par le navigateur)`);
+      continue;
+    }
+    images.push({
+      id: newId(),
+      file,
+      previewUrl: URL.createObjectURL(file),
+      sourceWidth: size.width,
+      sourceHeight: size.height,
+      lockAspect: true,
+      placement: {
+        sourceWidth: size.width,
+        sourceHeight: size.height,
+        fitMode: "fit",
+        customWidth: null,
+        customHeight: null,
+        offsetX: 0,
+        offsetY: 0,
+      },
+    });
+  }
+  return { images, failures };
 }

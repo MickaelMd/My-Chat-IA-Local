@@ -165,7 +165,7 @@ PATCH  /api/conversations/:id                      {title} ou {personaId} (discu
 Second mode de l'application, à côté de `chat/` et `roleplay/` : des outils
 pratiques **sans IA**. Socle en place (registre + activation admin) ;
 convertisseur d'images terminé (phases 13 → 15) ; convertisseur **images →
-PDF** à venir (phases 16 → 17, voir `docs/phases/`).
+PDF** terminé (phases 16 → 17, voir `docs/phases/`).
 
 ### Socle (existant)
 - Un outil « existe » s'il figure au registre du code

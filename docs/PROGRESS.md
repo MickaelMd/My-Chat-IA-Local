@@ -1,16 +1,46 @@
 # PROGRESS.md
 
-Projet : **phases 01 → 16 terminées** (phase 17 à venir) — chat, role play,
+Projet : **phases 01 → 17 terminées** — chat, role play,
 administration, page **outils/** avec son socle d'activation admin, le
 **convertisseur d'image complet** (serveur phase 13, client phase 14, ZIP
-navigateur + registre phase 15) et le **convertisseur images → PDF phase 16**
-(100 % navigateur, aucune route serveur), plus la page paramètres, la recherche
+navigateur + registre phase 15), le **convertisseur images → PDF** (phase 16 :
+100 % navigateur, aucune route serveur) étendu en **phase 17** (multi-images
+par page, superposition), plus la page paramètres, la recherche
 dans les conversations, la jauge de contexte (post-phase 07), les correctifs
 post-phase 11 (persona affiché « par défaut », édition en place des messages
 de l'assistant **réservée au role play**, envoi « continue » à vide en RP,
 *actions* de l'utilisateur rendues en italique gris en RP), le favicon et le
 glisser-déposer d'images dans toute la fenêtre (post-phase 06) — restent les
 vérifications humaines listées dans « Reste ».
+
+## Fait — phase 17 : convertisseur images → PDF, multi-images par page
+
+La phase A (une image par page) étant acquise, la liste `PdfPage.imageIds`
+est exploitée **sans changement de modèle de données** :
+
+- **Multi-images par page** : déposer des fichiers **sur une feuille** les
+  empile tous sur cette page (un seul fichier ou un lot) ; déposer ailleurs
+  (en-tête, réglages, fond de section) ou utiliser le collage / le sélecteur
+  conserve le comportement phase A « une page par image ». Chaque image
+  reste indépendante : sélection, modes de taille, poignées, alignement,
+  suppression. Survol d'une feuille : bordure accentuée + indication
+  « déposer sur la page/ » ; le calque `déposer/` global ne s'affiche plus
+  au-dessus d'une feuille (devenu `pointer-events-none`, purement
+  informatif) et son texte précise la règle (empiler sur une page, une page
+  par image ailleurs).
+- **Superposition (z-order)** : boutons « arrière-plan / premier plan » de
+  la barre d'outils de l'image (`withImageZOrder`, fonction pure). L'ordre
+  de `imageIds` fait foi **à la fois** pour l'aperçu (empilement CSS), les
+  miniatures et le PDF (ordre de `drawImage`) — l'aperçu correspond toujours
+  au PDF final.
+- **Refactor** : décodage des fichiers extrait dans `images.ts`
+  (`decodeFiles`, réutilisé par `addFiles` et `addFilesToPage`) ;
+  `imagesOfPage` vit dans `document-actions.ts`. Toutes les transformations
+  restent des fonctions pures ; tous les fichiers < 250 lignes.
+- **Reste (facultatif, spec phase 17)** : réglages par page (fond, marges
+  surclassables par page) — les réglages restent globaux au document.
+- Vérifié : `npm run typecheck` et `npm test` passent (234 tests ; la
+  fonction pure shared n'évolue pas).
 
 ## Fait — page `/outils/` : liste + page par outil (demande utilisateur)
 
@@ -1222,6 +1252,15 @@ touchée.
       télécharge sans clic** ; le PDF téléchargé correspond à l'aperçu et pèse
       moins quand la résolution est réduite. Recharger la page → tout repart de
       zéro. Passe visuelle 375 px (réglages dans le tiroir).
+    - Phase 17 (multi-images par page) : déposer **plusieurs fichiers d'un
+      coup sur une feuille** → ils s'empilent tous sur cette page (indication
+      « déposer sur la page/ » pendant le survol, calque `déposer/` masqué) ;
+      déposer hors feuille → une page par image ; sélectionner une image puis
+      « premier plan / arrière-plan » (barre d'outils) → l'ordre change dans
+      l'aperçu, les miniatures **et** le PDF téléchargé ; déposer une image
+      (dnd-kit) par-dessus une autre d'une page l'y ajoute sans toucher aux
+      autres ; le poids estimé se recalcule et le téléchargement reste au
+      clic.
   - Post-phase 11 : dans une discussion RP, le sélecteur de persona affiche
     bien le nom du persona choisi (y compris le persona par défaut choisi
     explicitement) ; éditer un message de l'assistant (premier message ou

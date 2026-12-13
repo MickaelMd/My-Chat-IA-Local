@@ -1,9 +1,10 @@
 /**
- * Feuille de page (phase 16) : rendu de la page au bon format (ratio CSS),
- * avec ses images positionnées d'après la fonction pure shared — le même
- * calcul que `pdf-build.ts`, donc aperçu = PDF final. Cible de dépôt pour
- * les images glissées (dnd-kit) et mesure sa largeur pour fournir le facteur
- * d'échelle points → pixels.
+ * Feuille de page (phases 16 → 17) : rendu de la page au bon format (ratio
+ * CSS), avec ses images positionnées d'après la fonction pure shared — le
+ * même calcul que `pdf-build.ts`, donc aperçu = PDF final. Cible de dépôt
+ * pour les images glissées (dnd-kit) **et** pour les fichiers (dépôt HTML5 :
+ * ils s'empilent tous sur la page), et mesure sa largeur pour fournir le
+ * facteur d'échelle points → pixels.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,10 @@ interface PageSheetProps {
   images: readonly PdfImage[];
   settings: PdfDocumentSettings;
   selectedImageId: string | null;
+  /** Un fichier glissé survole cette feuille (surlignage + indication). */
+  fileDragOver: boolean;
+  /** Survol d'un fichier par cette feuille (son id) ou sortie (null). */
+  onFileDragChange: (pageId: string | null) => void;
   onSelectImage: (imageId: string | null) => void;
   onPlacementChange: (imageId: string, patch: Partial<ImagePlacement>) => void;
   onScaleChange: (pageId: string, scale: number) => void;
@@ -39,6 +44,8 @@ export function PageSheet({
   images,
   settings,
   selectedImageId,
+  fileDragOver,
+  onFileDragChange,
   onSelectImage,
   onPlacementChange,
   onScaleChange,
@@ -111,12 +118,28 @@ export function PageSheet({
           // Désélection uniquement sur le fond de la page (pas sur une image).
           if (event.target === event.currentTarget) onSelectImage(null);
         }}
+        onDragEnter={(event) => {
+          // Fichier glissé (HTML5) : il sera empilé sur cette page au dépôt.
+          event.preventDefault();
+          onFileDragChange(page.id);
+        }}
+        onDragLeave={(event) => {
+          // Ignorer les passages d'un enfant à l'autre de la feuille.
+          if (
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          ) {
+            return;
+          }
+          onFileDragChange(null);
+        }}
         className="relative w-full overflow-hidden border"
         style={{
           maxWidth: MAX_SHEET_WIDTH,
           aspectRatio: `${pageSize.width} / ${pageSize.height}`,
           backgroundColor: settings.backgroundColor,
-          borderColor: isOver ? "var(--accent)" : "var(--border)",
+          borderColor:
+            isOver || fileDragOver ? "var(--accent)" : "var(--border)",
         }}
       >
         {images.map((image) => (
@@ -130,6 +153,11 @@ export function PageSheet({
             onPlacementChange={(patch) => onPlacementChange(image.id, patch)}
           />
         ))}
+        {fileDragOver && (
+          <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-bg/50 font-mono text-xs text-accent">
+            déposer sur la page/ — les images s'empileront
+          </span>
+        )}
       </div>
     </div>
   );

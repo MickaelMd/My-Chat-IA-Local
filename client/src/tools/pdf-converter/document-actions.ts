@@ -1,8 +1,9 @@
 /**
- * Actions pures sur le document PDF (phase 16) : chaque fonction transforme
- * un `PdfDocument` et renvoie un nouveau document (aucun effet de bord — la
- * révocation des URLs de prévisualisation reste dans le hook). Le modèle
- * permet déjà plusieurs images par page (phase 17) sans changement.
+ * Actions pures sur le document PDF (phases 16 → 17) : chaque fonction
+ * transforme un `PdfDocument` et renvoie un nouveau document (aucun effet de
+ * bord — la révocation des URLs de prévisualisation reste dans le hook). Le
+ * modèle en liste (`imageIds`) porte le multi-images par page et son ordre de
+ * superposition (fond → premier plan).
  */
 
 import { newId } from "../converter/logic";
@@ -145,4 +146,57 @@ export function withLockAspect(
       image.id === imageId ? { ...image, lockAspect: locked } : image,
     ),
   };
+}
+
+/** Ajoute plusieurs images à une page (empilées dans l'ordre donné). */
+export function withImagesOnPage(
+  doc: PdfDocument,
+  images: readonly PdfImage[],
+  pageId: string,
+): PdfDocument {
+  if (images.length === 0) return doc;
+  const ids = images.map((image) => image.id);
+  return {
+    pages: doc.pages.map((page) =>
+      page.id === pageId
+        ? { ...page, imageIds: [...page.imageIds, ...ids] }
+        : page,
+    ),
+    images: [...doc.images, ...images],
+  };
+}
+
+/**
+ * Superposition d'une image dans sa page : `"front"` la place en dernier
+ * (dessinée au premier plan), `"back"` en premier (au fond). L'aperçu
+ * (empilement CSS) et le PDF (ordre de `drawImage`) suivent `imageIds`.
+ */
+export function withImageZOrder(
+  doc: PdfDocument,
+  imageId: string,
+  position: "front" | "back",
+): PdfDocument {
+  return {
+    ...doc,
+    pages: doc.pages.map((page) => {
+      if (!page.imageIds.includes(imageId)) return page;
+      const others = page.imageIds.filter((id) => id !== imageId);
+      return {
+        ...page,
+        imageIds:
+          position === "front"
+            ? [...others, imageId]
+            : [imageId, ...others],
+      };
+    }),
+  };
+}
+
+/** Images d'une page, dans l'ordre de superposition (fond → premier plan). */
+export function imagesOfPage(doc: PdfDocument, pageId: string): PdfImage[] {
+  const page = doc.pages.find((item) => item.id === pageId);
+  if (page === undefined) return [];
+  return page.imageIds
+    .map((id) => doc.images.find((image) => image.id === id))
+    .filter((image): image is PdfImage => image !== undefined);
 }
