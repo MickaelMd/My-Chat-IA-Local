@@ -1,20 +1,29 @@
 /**
  * Barre d'outils de l'image sélectionnée (phases 16 → 17) : modes de taille,
- * boutons d'alignement, **superposition** (premier plan / arrière-plan dans
- * la page), curseur de taille en pourcentage, case « verrouiller les
- * proportions » et suppression. Les décalages d'alignement sont calculés
- * depuis la mise en page courante (même fonction pure que le PDF).
+ * boutons d'alignement, **rotation par quarts de tour** (sens horaire /
+ * antihoraire), **superposition** (premier plan / arrière-plan dans la page),
+ * curseur de taille en pourcentage, case « verrouiller les proportions » et
+ * suppression. Les décalages d'alignement sont calculés depuis la mise en
+ * page courante (même fonction pure que le PDF) ; le pourcentage porte sur
+ * les dimensions natives **après rotation**.
  */
 
 import {
   MM_TO_PT,
-  PX_TO_PT,
+  rotateImageBy,
+  rotatedNativeSize,
   type ImageFitMode,
   type ImageLayout,
   type ImagePlacement,
   type PdfDocumentSettings,
 } from "@chat-local/shared";
-import { BringToFront, SendToBack, Trash2 } from "lucide-react";
+import {
+  BringToFront,
+  RotateCcw,
+  RotateCw,
+  SendToBack,
+  Trash2,
+} from "lucide-react";
 import { FIT_MODE_LABELS } from "../settings";
 import type { PdfImage } from "../types";
 
@@ -46,8 +55,10 @@ export function ImageToolbar({
     page.width - (settings.margins.left + settings.margins.right) * MM_TO_PT;
   const contentHeight =
     page.height - (settings.margins.top + settings.margins.bottom) * MM_TO_PT;
-  const nativeWidthPt = image.sourceWidth * PX_TO_PT;
-  const percent = Math.round((rect.width / nativeWidthPt) * 100);
+  // Dimensions natives après rotation : le pourcentage de « taille réelle »
+  // porte sur la largeur effectivement dessinée.
+  const native = rotatedNativeSize(image.placement);
+  const percent = Math.round((rect.width / native.width) * 100);
 
   const align = (axis: "center" | "top" | "bottom" | "left" | "right"): void => {
     if (axis === "center") onPlacementChange({ offsetX: 0, offsetY: 0 });
@@ -58,9 +69,9 @@ export function ImageToolbar({
   };
 
   const setPercent = (value: number): void => {
-    const width = (nativeWidthPt * value) / 100;
+    const width = (native.width * value) / 100;
     const height = image.lockAspect
-      ? (width * image.sourceHeight) / image.sourceWidth
+      ? (width * native.height) / native.width
       : (rect.height * width) / rect.width;
     onPlacementChange({ fitMode: "custom", customWidth: width, customHeight: height });
   };
@@ -111,6 +122,39 @@ export function ImageToolbar({
             {label}
           </button>
         ))}
+      </div>
+
+      <div className="flex items-center gap-1">
+        <span className="font-mono text-[11px] text-muted">tourner/</span>
+        <button
+          type="button"
+          onClick={() =>
+            onPlacementChange({
+              rotation: rotateImageBy(image.placement.rotation, -90),
+            })
+          }
+          title="Pivoter de 90° (sens antihoraire)"
+          aria-label="Pivoter de 90° (sens antihoraire)"
+          className="rounded-[3px] border border-border px-2 py-1 text-muted hover:text-accent"
+        >
+          <RotateCcw size={12} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onPlacementChange({
+              rotation: rotateImageBy(image.placement.rotation, 90),
+            })
+          }
+          title="Pivoter de 90° (sens horaire)"
+          aria-label="Pivoter de 90° (sens horaire)"
+          className="rounded-[3px] border border-border px-2 py-1 text-muted hover:text-accent"
+        >
+          <RotateCw size={12} aria-hidden />
+        </button>
+        <span className="font-mono text-[11px] text-muted">
+          {image.placement.rotation}°
+        </span>
       </div>
 
       <div className="flex items-center gap-1">

@@ -2,11 +2,12 @@
  * Couche image sur une page (phase 16) : positionnée d'après la fonction pure
  * shared (`computeImageLayout`, calculée par la feuille), **déplaçable en
  * direct** (dnd-kit : l'image suit le curseur via le DragOverlay ; même page →
- * décalage, autre page → déplacement), sélectionnée au clic, et
- * redimensionnable par ses quatre poignées (redimensionner hors mode
- * « personnalisée » bascule en mode personnalisé ; proportions verrouillées
- * par défaut). Les poignées sont des frères du corps draggable : leur
- * `pointerdown` ne déclenche jamais un glisser dnd-kit.
+ * décalage, autre page → déplacement), sélectionnée au clic, **tournee par
+ * quarts de tour** (rotation CSS dans la boîte dessinée : 90°/270° permutent
+ * la boîte non tournée, centrée) et redimensionnable par ses quatre poignées
+ * (redimensionner hors mode « personnalisée » bascule en mode personnalisé ;
+ * proportions verrouillées par défaut). Les poignées sont des frères du corps
+ * draggable : leur `pointerdown` ne déclenche jamais un glisser dnd-kit.
  */
 
 import { useRef } from "react";
@@ -113,14 +114,20 @@ export function ImageLayer({
   };
 
   const { rect } = layout;
+  const rotation = image.placement.rotation;
+  // 90°/270° : la boîte non tournée a les dimensions permutées et son centre
+  // reste celui du rectangle dessiné (rotation autour du centre).
+  const swapped = rotation % 180 !== 0;
+  const width = rect.width * scale;
+  const height = rect.height * scale;
   return (
     <div
       className="absolute"
       style={{
         left: rect.x * scale,
         top: rect.y * scale,
-        width: rect.width * scale,
-        height: rect.height * scale,
+        width,
+        height,
       }}
     >
       <div
@@ -128,7 +135,7 @@ export function ImageLayer({
         {...attributes}
         {...listeners}
         onClick={onSelect}
-        className="h-full w-full touch-none overflow-hidden"
+        className="relative h-full w-full touch-none overflow-hidden"
         style={{
           cursor: "move",
           opacity: isDragging ? 0.35 : 1,
@@ -140,8 +147,20 @@ export function ImageLayer({
           src={image.previewUrl}
           alt=""
           draggable={false}
-          className="h-full w-full select-none"
-          style={{ objectFit }}
+          className="select-none"
+          style={{
+            position: "absolute",
+            // `max-width: 100%` (preflight) écraserait la boîte permutée :
+            // on lève les bornes pour que la rotation fonctionne.
+            maxWidth: "none",
+            maxHeight: "none",
+            left: swapped ? (width - height) / 2 : 0,
+            top: swapped ? (height - width) / 2 : 0,
+            width: swapped ? height : width,
+            height: swapped ? width : height,
+            transform: `rotate(${rotation}deg)`,
+            objectFit,
+          }}
         />
       </div>
       {selected &&

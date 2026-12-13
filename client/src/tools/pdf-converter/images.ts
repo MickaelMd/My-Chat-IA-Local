@@ -86,6 +86,7 @@ export async function decodeFiles(
         customHeight: null,
         offsetX: 0,
         offsetY: 0,
+        rotation: 0,
       },
     });
   }

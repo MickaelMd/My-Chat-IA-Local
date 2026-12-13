@@ -210,8 +210,18 @@ describe("POST /api/tools/image-converter — erreurs", () => {
       const png = await makePng();
       const dataDir = path.join(REPO_ROOT, "data");
       const tmpDir = os.tmpdir();
+      // Les dossiers `chat-local-test-*` / `chat-local-rp-test-*` appartiennent
+      // aux autres suites de tests (créés/supprimés en parallèle par leurs
+      // workers) : on les ignore pour ne comparer que ce que le convertisseur
+      // pourrait écrire.
+      const stable = (files: readonly string[]): string[] =>
+        files.filter(
+          (file) =>
+            !file.startsWith("chat-local-test-") &&
+            !file.startsWith("chat-local-rp-test-"),
+        );
       const dataBefore = listFiles(dataDir);
-      const tmpBefore = listFiles(tmpDir);
+      const tmpBefore = stable(listFiles(tmpDir));
 
       const estimated = await converterRequest(env, sid, "estimate", {
         files: [{ name: "confidentielle.png", bytes: png }],
@@ -225,7 +235,7 @@ describe("POST /api/tools/image-converter — erreurs", () => {
       expect(converted.status).toBe(200);
 
       expect(listFiles(dataDir)).toEqual(dataBefore);
-      expect(listFiles(tmpDir)).toEqual(tmpBefore);
+      expect(stable(listFiles(tmpDir))).toEqual(tmpBefore);
     });
   });
 });

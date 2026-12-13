@@ -38,7 +38,12 @@ export function PageThumbnail({
   const images = page.imageIds
     .map((id) => doc.images.find((image) => image.id === id))
     .filter((image): image is NonNullable<typeof image> => image !== undefined);
-  const pageSize = resolvePdfPageSize(settingsForPage(settings, page), images[0] ?? null);
+  // Dimensions de page : le placement de la première image (rotation
+  // comprise) pilote le format « taille de l'image » et l'orientation « auto ».
+  const pageSize = resolvePdfPageSize(
+    settingsForPage(settings, page),
+    images.length > 0 ? images[0].placement : null,
+  );
   const thumbWidth = 72;
   const scale = thumbWidth / pageSize.width;
 
@@ -76,6 +81,13 @@ export function PageThumbnail({
               image.placement,
               settingsForPage(settings, page),
             );
+            // Rotation : boîte dessinée à sa position sur la page ; à
+            // l'intérieur, boîte non tournée (dimensions permutées pour
+            // 90°/270°), centrée, puis rotation CSS autour du centre.
+            const rotation = image.placement.rotation;
+            const swapped = rotation % 180 !== 0;
+            const rectWidth = layout.rect.width * scale;
+            const rectHeight = layout.rect.height * scale;
             return (
               <span
                 key={image.id}
@@ -83,12 +95,23 @@ export function PageThumbnail({
                 style={{
                   left: layout.rect.x * scale,
                   top: layout.rect.y * scale,
-                  width: layout.rect.width * scale,
-                  height: layout.rect.height * scale,
-                  backgroundImage: `url(${image.previewUrl})`,
-                  backgroundSize: "100% 100%",
+                  width: rectWidth,
+                  height: rectHeight,
                 }}
-              />
+              >
+                <span
+                  className="absolute block"
+                  style={{
+                    left: swapped ? (rectWidth - rectHeight) / 2 : 0,
+                    top: swapped ? (rectHeight - rectWidth) / 2 : 0,
+                    width: swapped ? rectHeight : rectWidth,
+                    height: swapped ? rectWidth : rectHeight,
+                    transform: `rotate(${rotation}deg)`,
+                    backgroundImage: `url(${image.previewUrl})`,
+                    backgroundSize: "100% 100%",
+                  }}
+                />
+              </span>
             );
           })}
         </span>

@@ -65,9 +65,14 @@ export function PageSheet({
     data: { kind: "page", pageId: page.id },
   });
   const firstImage = images[0] ?? null;
-  // Orientation par page : surcharge locale sinon réglage global.
+  // Orientation par page : surcharge locale sinon réglage global. Le format
+  // « taille de l'image » et l'orientation « auto » suivent les dimensions de
+  // la première image **après rotation** (son placement).
   const pageSettings = settingsForPage(settings, page);
-  const pageSize = resolvePdfPageSize(pageSettings, firstImage);
+  const pageSize = resolvePdfPageSize(
+    pageSettings,
+    firstImage === null ? null : firstImage.placement,
+  );
 
   // Mesure de la largeur rendue → facteur d'échelle points → pixels
   // (signalé au parent pour la conversion des décalages au déposage).

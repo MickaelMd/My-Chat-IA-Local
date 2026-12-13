@@ -204,10 +204,13 @@ qui a des routes serveur mais sans conservation).
   (réordonnancement des pages et déplacement des images). Aucune autre.
 - JPEG/PNG intégrés tels quels ; autres formats lisibles par le navigateur
   convertis via canvas ; format illisible → message par fichier, sans bloquer.
-- **Une seule fonction pure de mise en page** dans `shared/src/pdf-layout.ts`
-  (`computeImageLayout`), testée par le workspace serveur (précédent
-  `tree.test.ts`) : elle sert à la fois à la prévisualisation et à la
-  génération du PDF — l'aperçu correspond au PDF final.
+- **Fonctions pures de mise en page** dans `shared/` (`pdf-layout.ts` :
+  `computeImageLayout` ; `pdf-page.ts` : taille/orientation de page), testées
+  par le workspace serveur (précédent `tree.test.ts`) : elles servent à la
+  fois à la prévisualisation et à la génération du PDF — l'aperçu correspond
+  au PDF final. La **rotation par quarts de tour** (0/90/180/270°) est
+  intégrée partout : dimensions natives permutées à 90°/270°, pixels cibles
+  et PDF tournés (la rotation est intégrée aux pixels via canvas).
 - Poids estimé = génération réelle du PDF en mémoire (debounce 500 ms) ;
   téléchargement **uniquement au clic**, aucune pop-up.
 - **Alléger le PDF au choix** (comme le panneau qualité du convertisseur

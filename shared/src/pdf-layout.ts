@@ -1,21 +1,22 @@
 /**
- * Mise en page du convertisseur images → PDF (phases 16 → 17) : **fonction
- * pure unique** (`computeImageLayout`) servant à la fois à la prévisualisation
- * et à la génération du PDF (pdf-lib), pour que l'aperçu corresponde au PDF
+ * Mise en page des images dans le PDF (phases 16 → 17) : **fonction pure
+ * unique** (`computeImageLayout`) servant à la fois à la prévisualisation et
+ * à la génération du PDF (pdf-lib), pour que l'aperçu corresponde au PDF
  * final. Testée par le workspace serveur (`server/src/pdf-layout.test.ts`,
- * précédent établi avec `tree.ts`).
+ * précédent établi avec `tree.ts`). Les types de page et les réglages
+ * vivent dans `./pdf-page`.
  *
- * Unités : tout en **points PDF** (1 pt = 1/72 pouce, unité native de
- * pdf-lib) ; les marges sont saisies en millimètres et converties ici.
- * Pixels → points à 96 dpi (convention navigateur) pour « taille réelle »
- * et le format « taille de l'image ».
+ * Unités : tout en **points PDF** (1 pt = 1/72 pouce) ; pixels → points à
+ * 96 dpi (convention navigateur).
  */
 
-/** Format de page : formats standards ou « taille de l'image ». */
-export type PdfPageSize = "a3" | "a4" | "a5" | "letter" | "legal" | "image";
-
-/** Orientation de page ; « auto » suit le ratio de chaque image. */
-export type PdfOrientation = "portrait" | "landscape" | "auto";
+import {
+  MM_TO_PT,
+  rotatedNativeSize,
+  resolvePdfPageSize,
+  type PageSizePt,
+  type PdfDocumentSettings,
+} from "./pdf-page.js";
 
 /**
  * Mode de taille d'une image sur la page :
@@ -26,37 +27,13 @@ export type PdfOrientation = "portrait" | "landscape" | "auto";
  */
 export type ImageFitMode = "fit" | "fill" | "actual" | "custom";
 
-/** Résolution maximale de rééchantillonnage (dpi) ou pixels d'origine. */
-export type PdfMaxResolution = 72 | 150 | 300 | "original";
-
-/** Marges de page en millimètres. */
-export interface PdfMargins {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
-
-/** Réglages du document PDF (tout l'état « document », hors images). */
-export interface PdfDocumentSettings {
-  pageSize: PdfPageSize;
-  orientation: PdfOrientation;
-  /** Marges en mm. */
-  margins: PdfMargins;
-  /** Couleur de fond de page (« #rrggbb »). */
-  backgroundColor: string;
-  /** Résolution maximale (dpi) ; « original » = pas de rééchantillonnage. */
-  maxResolution: PdfMaxResolution;
-  /** Qualité JPEG du réencodage (1–100). */
-  jpegQuality: number;
-  /** Nom du fichier (sans l'extension, ajoutée au téléchargement). */
-  fileName: string;
-}
+/** Rotation d'une image, en degrés dans le sens horaire (quarts de tour). */
+export type ImageRotation = 0 | 90 | 180 | 270;
 
 /**
  * Entrée « image placée » : uniquement des saisies utilisateur (dimensions
- * natives en pixels, mode de taille, décalage). Tout le reste (rectangles,
- * pixels cibles) est dérivé par `computeImageLayout`.
+ * natives en pixels, mode de taille, rotation, décalage). Tout le reste
+ * (rectangles, pixels cibles) est dérivé par `computeImageLayout`.
  */
 export interface ImagePlacement {
   /** Largeur native en pixels. */
@@ -72,12 +49,12 @@ export interface ImagePlacement {
   offsetX: number;
   /** Décalage vertical en points vs la position par défaut du mode. */
   offsetY: number;
-}
-
-/** Dimensions d'une page en points. */
-export interface PageSizePt {
-  width: number;
-  height: number;
+  /**
+   * Rotation en degrés (quarts de tour, sens horaire). Appliquée partout —
+   * aperçu, pixels cibles de réencodage et PDF — par la fonction pure :
+   * l'aperçu correspond toujours au PDF final.
+   */
+  rotation: ImageRotation;
 }
 
 /** Rectangle dessiné en points (repère : coin haut-gauche de la page). */
@@ -94,66 +71,36 @@ export interface ImageLayout {
   page: PageSizePt;
   /** Rectangle dessiné, en points, repère coin haut-gauche. */
   rect: RectPt;
-  /** Pixels cibles de réencodage (rééchantillonnage selon résolution max). */
+  /** Pixels cibles de réencodage, **image tournée comprise** (rééchantillonnage
+   * selon la résolution max ; le canvas intègre la rotation). */
   targetWidth: number;
   targetHeight: number;
 }
 
-/** Formats de page standards, en points, orientation portrait. */
-export const PDF_PAGE_SIZES: Readonly<
-  Record<Exclude<PdfPageSize, "image">, PageSizePt>
-> = {
-  a3: { width: 841.89, height: 1190.55 },
-  a4: { width: 595.28, height: 841.89 },
-  a5: { width: 419.53, height: 595.28 },
-  letter: { width: 612, height: 792 },
-  legal: { width: 612, height: 1008 },
-};
+/** Rotations disponibles, dans l'ordre du cycle horaire. */
+const IMAGE_ROTATIONS: readonly ImageRotation[] = [0, 90, 180, 270];
 
-/** Millimètres → points PDF. */
-export const MM_TO_PT = 72 / 25.4;
-
-/** Pixels → points PDF à 96 dpi (« taille réelle », « taille de l'image »). */
-export const PX_TO_PT = 72 / 96;
-
-/** Page par défaut (points) quand le format est « taille de l'image » sans image. */
-export const DEFAULT_PAGE: PageSizePt = PDF_PAGE_SIZES.a4;
-
-/** Dimensions de page (points) pour un format et une orientation donnés. */
-export function resolvePdfPageSize(
-  settings: Pick<PdfDocumentSettings, "pageSize" | "orientation">,
-  image: Pick<ImagePlacement, "sourceWidth" | "sourceHeight"> | null,
-): PageSizePt {
-  let base: PageSizePt;
-  if (settings.pageSize === "image") {
-    base =
-      image === null
-        ? DEFAULT_PAGE
-        : {
-            width: image.sourceWidth * PX_TO_PT,
-            height: image.sourceHeight * PX_TO_PT,
-          };
-  } else {
-    base = PDF_PAGE_SIZES[settings.pageSize];
-  }
-  const landscape =
-    settings.orientation === "landscape" ||
-    (settings.orientation === "auto" &&
-      image !== null &&
-      image.sourceWidth > image.sourceHeight);
-  if (landscape && base.width <= base.height) {
-    return { width: base.height, height: base.width };
-  }
-  if (!landscape && base.width > base.height) {
-    return { width: base.height, height: base.width };
-  }
-  return base;
+/**
+ * Rotation suivante d'une image : `degrees` = 90 (sens horaire) ou -90 (sens
+ * antihoraire). Cycle horaire : 0 → 90 → 180 → 270 → 0.
+ */
+export function rotateImageBy(
+  rotation: ImageRotation,
+  degrees: 90 | -90,
+): ImageRotation {
+  const index = IMAGE_ROTATIONS.indexOf(rotation);
+  const delta = degrees === 90 ? 1 : -1;
+  return IMAGE_ROTATIONS[
+    (index + delta + IMAGE_ROTATIONS.length) % IMAGE_ROTATIONS.length
+  ];
 }
 
 /**
  * Mise en page d'une image : dimensions de page, rectangle dessiné (points)
  * et pixels cibles de réencodage. **Seule source de vérité** pour la
- * prévisualisation et le PDF.
+ * prévisualisation et le PDF. La rotation (quarts de tour) permute les
+ * dimensions natives : le rectangle dessiné est toujours celui de l'image
+ * **tournée**.
  */
 export function computeImageLayout(
   image: ImagePlacement,
@@ -173,12 +120,12 @@ export function computeImageLayout(
     page.height - marginY - settings.margins.bottom * MM_TO_PT,
   );
 
-  const nativeWidth = image.sourceWidth * PX_TO_PT;
-  const nativeHeight = image.sourceHeight * PX_TO_PT;
+  // Dimensions natives après rotation (90°/270° : permutées).
+  const native = rotatedNativeSize(image);
   const { width: drawWidth, height: drawHeight } = drawRect(
     image,
-    nativeWidth,
-    nativeHeight,
+    native.width,
+    native.height,
     contentWidth,
     contentHeight,
   );
@@ -188,21 +135,27 @@ export function computeImageLayout(
   const y = contentY + (contentHeight - drawHeight) / 2 + image.offsetY;
 
   // Pixels cibles : au-delà de ce qu'exige la taille affichée, on
-  // rééchantillonne (jamais d'agrandissement au-delà du natif).
+  // rééchantillonne (jamais d'agrandissement au-delà du natif). Source =
+  // dimensions **tournées** (le canvas intègre la rotation : les pixels
+  // cibles sont ceux de l'image telle qu'elle sera intégrée).
+  const sourceWidth =
+    image.rotation % 180 === 0 ? image.sourceWidth : image.sourceHeight;
+  const sourceHeight =
+    image.rotation % 180 === 0 ? image.sourceHeight : image.sourceWidth;
   let targetWidth: number;
   let targetHeight: number;
   if (settings.maxResolution === "original") {
-    targetWidth = image.sourceWidth;
-    targetHeight = image.sourceHeight;
+    targetWidth = sourceWidth;
+    targetHeight = sourceHeight;
   } else {
     const needed = settings.maxResolution / 72; // points requis par pixel
     const scale = Math.min(
       1,
-      (drawWidth * needed) / image.sourceWidth,
-      (drawHeight * needed) / image.sourceHeight,
+      (drawWidth * needed) / sourceWidth,
+      (drawHeight * needed) / sourceHeight,
     );
-    targetWidth = Math.max(1, Math.round(image.sourceWidth * scale));
-    targetHeight = Math.max(1, Math.round(image.sourceHeight * scale));
+    targetWidth = Math.max(1, Math.round(sourceWidth * scale));
+    targetHeight = Math.max(1, Math.round(sourceHeight * scale));
   }
 
   return {
@@ -213,7 +166,8 @@ export function computeImageLayout(
   };
 }
 
-/** Rectangle dessiné selon le mode de taille, avant décalage. */
+/** Rectangle dessiné selon le mode de taille, avant décalage. Les
+ * dimensions natives reçues sont déjà celles de l'image **tournée**. */
 function drawRect(
   image: ImagePlacement,
   nativeWidth: number,
@@ -254,13 +208,4 @@ function drawRect(
       return { width: nativeWidth * fitScale, height: nativeHeight * fitScale };
     }
   }
-}
-
-/**
- * Nom du fichier PDF : « .pdf » (une seule fois), espaces de bord retirés,
- * repli sur « document » si vide.
- */
-export function pdfFileName(raw: string): string {
-  const trimmed = raw.trim().replace(/\.pdf$/i, "");
-  return `${trimmed === "" ? "document" : trimmed}.pdf`;
 }

@@ -5,13 +5,50 @@ administration, page **outils/** avec son socle d'activation admin, le
 **convertisseur d'image complet** (serveur phase 13, client phase 14, ZIP
 navigateur + registre phase 15), le **convertisseur images → PDF** (phase 16 :
 100 % navigateur, aucune route serveur) étendu en **phase 17** (multi-images
-par page, superposition), plus la page paramètres, la recherche
+par page, superposition), enrichi depuis (orientation par page, **rotation
+des images par quarts de tour**), plus la page paramètres, la recherche
 dans les conversations, la jauge de contexte (post-phase 07), les correctifs
 post-phase 11 (persona affiché « par défaut », édition en place des messages
 de l'assistant **réservée au role play**, envoi « continue » à vide en RP,
 *actions* de l'utilisateur rendues en italique gris en RP), le favicon et le
 glisser-déposer d'images dans toute la fenêtre (post-phase 06) — restent les
 vérifications humaines listées dans « Reste ».
+
+## Fait — convertisseur PDF : rotation des images (quarts de tour)
+
+Chaque image peut être **tournée par quarts de tour** (0°/90°/180°/270°) :
+boutons « tourner/ » sens horaire et antihoraire dans la barre d'outils de
+l'image, angle courant affiché. La rotation vit dans le placement
+(`ImagePlacement.rotation`) — par image, comme les autres réglages.
+
+- **Fonctions pures shared** : `computeImageLayout` et `resolvePdfPageSize`
+  prennent la rotation en compte — à 90°/270° les dimensions natives sont
+  permutées (`rotatedNativeSize`), le rectangle dessiné est celui de l'image
+  **tournée**, les pixels cibles de rééchantillonnage sont ceux de l'image
+  tournée ; le format « taille de l'image » et l'orientation « auto » suivent
+  les dimensions tournées. Nouvelle fonction pure `rotateImageBy` (cycle
+  horaire/antihoraire). Le fichier `pdf-layout.ts` (> 250 lignes) est découpé
+  en `pdf-page.ts` (pages/réglages) + `pdf-layout.ts` (placement des images).
+- **Aperçu** : rotation CSS dans les trois rendus (feuille `ImageLayer`,
+  `DragOverlay` `DragPreview`, miniatures `Thumbnails`) — boîte non tournée
+  aux dimensions permutées, centrée sur le rectangle dessiné ; le pourcentage
+  de « taille réelle » porte sur les dimensions effectives après rotation.
+- **PDF** : la rotation est **intégrée aux pixels** via le canvas
+  (`encodeViaCanvas` tourne le canvas autour de son centre) — voie d'encodage
+  unique, l'aperçu correspond donc toujours au PDF final ; l'intégration
+  directe (octets d'origine) n'est plus utilisée qu'à rotation nulle ; la clé
+  de cache d'intégration inclut la rotation.
+- **Tests** : 10 nouveaux tests rotation (`pdf-layout.test.ts` : cycles,
+  permutation des dimensions, ajuster/taille réelle/personnalisée, pixels
+  cibles 300 dpi, formats « taille de l'image » et orientation « auto ») ;
+  **244 tests au total**.
+- **Correctif de test connexe** : le test de confidentialité du convertisseur
+  d'image (`errors.test.ts`) comparait tout `os.tmpdir()` et échouait de
+  façon intermittente quand une autre suite parallèle supprimait son dossier
+  `chat-local-test-*` entre les deux relevés — ces dossiers (appartenant aux
+  autres suites) sont désormais exclus de la comparaison.
+- Vérifié : `npm run typecheck` ✓, `npm test` **244/244** ✓,
+  `npm run build -w client` ✓.
 
 ## Fait — convertisseur PDF : orientation par page
 

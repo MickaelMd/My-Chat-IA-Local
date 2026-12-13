@@ -37,7 +37,12 @@ export async function buildPdf(
     const pageSettings = settingsForPage(settings, page);
     const first =
       page.imageIds.length > 0 ? findImage(doc, page.imageIds[0]) : null;
-    const size = resolvePdfPageSize(pageSettings, first);
+    // Dimensions de l'image après rotation (format « taille de l'image »,
+    // orientation « auto ») : le placement porte la rotation.
+    const size = resolvePdfPageSize(
+      pageSettings,
+      first === null ? null : first.placement,
+    );
     const pdfPage = pdf.addPage([size.width, size.height]);
     pdfPage.drawRectangle({
       x: 0,
@@ -76,8 +81,10 @@ function findImage(doc: PdfDocument, id: string): PdfImage | null {
 
 /**
  * Intègre une image (avec cache) : JPEG/PNG d'origine intégrés tels quels
- * quand aucune réduction n'est imposée ; sinon réencodage canvas aux pixels
- * cibles. `null` si l'image n'a pas pu être préparée.
+ * quand aucune réduction n'est imposée **et qu'aucune rotation ne s'applique**
+ * (la rotation est intégrée aux pixels via le canvas) ; sinon réencodage
+ * canvas aux pixels cibles (rotation comprise). `null` si l'image n'a pas pu
+ * être préparée.
  */
 async function embedImage(
   pdf: PDFDocument,
@@ -86,11 +93,14 @@ async function embedImage(
   settings: PdfDocumentSettings,
   cache: EmbedCache,
 ): Promise<PDFImage | null> {
+  const rotation = image.placement.rotation;
   const direct =
-    isDirectlyEmbeddable(image.file.type) && settings.maxResolution === "original";
+    rotation === 0 &&
+    isDirectlyEmbeddable(image.file.type) &&
+    settings.maxResolution === "original";
   const key = direct
     ? `source:${image.id}`
-    : `canvas:${image.id}:${settings.maxResolution}:${settings.jpegQuality}:${layout.targetWidth}x${layout.targetHeight}`;
+    : `canvas:${image.id}:${rotation}:${settings.maxResolution}:${settings.jpegQuality}:${layout.targetWidth}x${layout.targetHeight}`;
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
 
@@ -106,6 +116,7 @@ async function embedImage(
       layout.targetWidth,
       layout.targetHeight,
       settings.jpegQuality,
+      rotation,
     );
     if (encoded === null) return null;
     mime = encoded.mime;

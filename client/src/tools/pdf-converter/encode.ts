@@ -3,10 +3,13 @@
  * - JPEG/PNG déjà à la bonne taille → octets d'origine (intégrés tels quels) ;
  * - sinon (autre format, ou rééchantillonnage demanded) → canvas :
  *   pixels cibles calculés par la fonction pure shared, JPEG à la qualité
- *   réglée, ou PNG si l'image a de la transparence.
+ *   réglée, ou PNG si l'image a de la transparence. La **rotation** est
+ *   intégrée aux pixels (canvas tourné) : le PDF reçoit l'image tournée,
+ *   exactement comme l'aperçu.
  * Tout est **mémoire** : aucun fichier n'est écrit, rien n'est envoyé.
  */
 
+import type { ImageRotation } from "@chat-local/shared";
 import { loadImageElement } from "./images";
 
 /** Résultat d'un encodage : octets + mime pour pdf-lib. */
@@ -30,15 +33,18 @@ export async function originalBytes(file: File): Promise<EncodedImage> {
 }
 
 /**
- * Réencode via canvas aux pixels cibles (`targetWidth` × `targetHeight`).
- * La transparence est détectée (échantillonnage du canal alpha) : PNG si
- * transparente, JPEG sinon (qualité 1–100).
+ * Réencode via canvas aux pixels cibles (`targetWidth` × `targetHeight`),
+ * avec la rotation **intégrée aux pixels** (canvas tourné autour de son
+ * centre : 90°/270° permutent la boîte dessinée). La transparence est
+ * détectée (échantillonnage du canal alpha) : PNG si transparente, JPEG
+ * sinon (qualité 1–100).
  */
 export async function encodeViaCanvas(
   previewUrl: string,
   targetWidth: number,
   targetHeight: number,
   jpegQuality: number,
+  rotation: ImageRotation = 0,
 ): Promise<EncodedImage | null> {
   const image = await loadImageElement(previewUrl);
   if (image === null) return null;
@@ -47,7 +53,14 @@ export async function encodeViaCanvas(
   canvas.height = Math.max(1, Math.round(targetHeight));
   const context = canvas.getContext("2d");
   if (context === null) return null;
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  // Boîte dessinée avant rotation : permutée pour 90°/270°, sinon identique
+  // au canvas (la rotation autour du centre remplit exactement le canvas).
+  const swapped = rotation % 180 !== 0;
+  const drawWidth = swapped ? canvas.height : canvas.width;
+  const drawHeight = swapped ? canvas.width : canvas.height;
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.rotate((rotation * Math.PI) / 180);
+  context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
 
   const mime = hasTransparency(context, canvas.width, canvas.height)
     ? "image/png"
