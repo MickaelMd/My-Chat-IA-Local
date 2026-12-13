@@ -37,7 +37,7 @@ interface PageSheetProps {
 }
 
 /** Largeur maximale de la feuille en pixels (les pages s'adaptent en dessous). */
-const MAX_SHEET_WIDTH = 760;
+const MAX_SHEET_WIDTH = 480;
 
 export function PageSheet({
   page,
@@ -88,8 +88,10 @@ export function PageSheet({
   };
 
   return (
+    // Collée à gauche (juste après la miniature), jamais centrée : la paire
+    // miniature + feuille reste visuellement alignée.
     <div
-      className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-1"
+      className="flex w-full min-w-0 flex-col gap-1"
       style={{ maxWidth: MAX_SHEET_WIDTH }}
       id={`page-sheet-${page.id}`}
     >

@@ -18,11 +18,13 @@ vérifications humaines listées dans « Reste ».
 Les deux colonnes (miniatures « pages/ » et feuilles « page/ ») dérivaient
 verticalement au fil des pages (hauteurs de blocs différentes). Chaque
 miniature est désormais posée **dans la ligne de sa page** (colonne gauche
-fixe de 80 px + feuille centrée à droite) : l'alignement est garanti par
-construction. `Thumbnails.tsx` devient `PageThumbnail` (composant par page) ;
-le tri par glisser-déposer des miniatures et la navigation au clic sont
-conservés (`SortableContext` englobe les lignes). `PageSheet` porte
-désormais `maxWidth` sur sa racine (en-tête + feuille alignés).
+fixe de 80 px + feuille) : l'alignement est garanti par construction.
+`Thumbnails.tsx` devient `PageThumbnail` (composant par page) ; le tri par
+glisser-déposer des miniatures et la navigation au clic sont conservés
+(`SortableContext` englobe les lignes). `PageSheet` porte `maxWidth` sur sa
+racine ; la feuille est **collée à gauche, juste après sa miniature**
+(`mx-auto`/`flex-1` retirés — ils la centraient loin de la miniature) et
+réduite à **480 px** de large (demande utilisateur : « un peu trop grosse »).
 
 ## Fait — phase 17 : convertisseur images → PDF, multi-images par page
 
