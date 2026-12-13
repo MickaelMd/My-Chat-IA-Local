@@ -1,17 +1,18 @@
 /**
  * Barre d'outils de l'image sélectionnée (phases 16 → 17) : modes de taille,
  * boutons d'alignement, **rotation par quarts de tour** (sens horaire /
- * antihoraire), **superposition** (premier plan / arrière-plan dans la page),
- * curseur de taille en pourcentage, case « verrouiller les proportions » et
- * suppression. Les décalages d'alignement sont calculés depuis la mise en
- * page courante (même fonction pure que le PDF) ; le pourcentage porte sur
- * les dimensions natives **après rotation**.
+ * antihoraire — l'angle libre se règle à la souris, poignées de coin),
+ * **superposition** (premier plan / arrière-plan dans la page), curseur de
+ * taille en pourcentage, case « verrouiller les proportions » et suppression.
+ * Les décalages d'alignement sont calculés depuis la mise en page courante
+ * (même fonction pure que le PDF) ; le pourcentage porte sur les dimensions
+ * natives **non tournées** (le rectangle dessiné est la boîte non tournée).
  */
 
 import {
   MM_TO_PT,
+  PX_TO_PT,
   rotateImageBy,
-  rotatedNativeSize,
   type ImageFitMode,
   type ImageLayout,
   type ImagePlacement,
@@ -55,10 +56,11 @@ export function ImageToolbar({
     page.width - (settings.margins.left + settings.margins.right) * MM_TO_PT;
   const contentHeight =
     page.height - (settings.margins.top + settings.margins.bottom) * MM_TO_PT;
-  // Dimensions natives après rotation : le pourcentage de « taille réelle »
-  // porte sur la largeur effectivement dessinée.
-  const native = rotatedNativeSize(image.placement);
-  const percent = Math.round((rect.width / native.width) * 100);
+  // Dimensions natives non tournées : le pourcentage de « taille réelle »
+  // porte sur la largeur effectivement dessinée (boîte non tournée).
+  const nativeWidth = image.placement.sourceWidth * PX_TO_PT;
+  const nativeHeight = image.placement.sourceHeight * PX_TO_PT;
+  const percent = Math.round((rect.width / nativeWidth) * 100);
 
   const align = (axis: "center" | "top" | "bottom" | "left" | "right"): void => {
     if (axis === "center") onPlacementChange({ offsetX: 0, offsetY: 0 });
@@ -69,9 +71,9 @@ export function ImageToolbar({
   };
 
   const setPercent = (value: number): void => {
-    const width = (native.width * value) / 100;
+    const width = (nativeWidth * value) / 100;
     const height = image.lockAspect
-      ? (width * native.height) / native.width
+      ? (width * nativeHeight) / nativeWidth
       : (rect.height * width) / rect.width;
     onPlacementChange({ fitMode: "custom", customWidth: width, customHeight: height });
   };
@@ -152,8 +154,11 @@ export function ImageToolbar({
         >
           <RotateCw size={12} aria-hidden />
         </button>
-        <span className="font-mono text-[11px] text-muted">
-          {image.placement.rotation}°
+        <span
+          className="font-mono text-[11px] text-muted"
+          title="Angle courant (rotation libre à la souris, poignées de coin)"
+        >
+          {Math.round(image.placement.rotation)}°
         </span>
       </div>
 

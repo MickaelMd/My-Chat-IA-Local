@@ -6,13 +6,53 @@ administration, page **outils/** avec son socle d'activation admin, le
 navigateur + registre phase 15), le **convertisseur images → PDF** (phase 16 :
 100 % navigateur, aucune route serveur) étendu en **phase 17** (multi-images
 par page, superposition), enrichi depuis (orientation par page, **rotation
-des images par quarts de tour**), plus la page paramètres, la recherche
+libre des images à la souris**), plus la page paramètres, la recherche
 dans les conversations, la jauge de contexte (post-phase 07), les correctifs
 post-phase 11 (persona affiché « par défaut », édition en place des messages
 de l'assistant **réservée au role play**, envoi « continue » à vide en RP,
 *actions* de l'utilisateur rendues en italique gris en RP), le favicon et le
 glisser-déposer d'images dans toute la fenêtre (post-phase 06) — restent les
 vérifications humaines listées dans « Reste ».
+
+## Fait — convertisseur PDF : rotation libre des images à la souris
+
+En plus des boutons ±90°, chaque image se tourne **à la souris à n'importe
+quel angle** : quatre poignées de rotation (cercles) juste hors des coins de
+la sélection ; en glissant, l'angle se calcule au `atan2` depuis le centre de
+l'image, avec **aimantation au quart de tour le plus proche à ±4°**. Le
+modèle passe d'angles fixes (0/90/180/270°) à un **angle libre en degrés** :
+`normalizeRotation` ramène dans [0, 360), `rotateImageBy(45°, 90°) = 135°`
+conserve l'offset.
+
+- **Fonctions pures shared** : nouvelle `rotatedBounds` (boîte englobante
+  tournée ; quart de tour exact, sans bruit flottant) ; `computeImageLayout`
+  redessine le rectangle aux dimensions **non tournées** (la rotation pivot
+  autour du centre, elle ne les modifie pas), « ajuster »/« remplir »
+  échellent sur la boîte tournée (l'image tournée entière tient dans la zone,
+  quel que soit l'angle), pixels cibles = boîte tournée à la densité affichée
+  (jamais au-delà des pixels sources) ; `rotatedNativeSize` (format « taille
+  de l'image », orientation « auto ») délègue à `rotatedBounds`.
+- **Client** : la feuille (`ImageLayer`) fait tourner **tout le bloc** (corps
+  + poignées de redimensionnement + poignées de rotation) via
+  `transform: rotate(θ)` ; les deltas de redimensionnement sont projetés dans
+  les axes de l'image tournée (sinon le coin glisse) ; miniatures
+  (`Thumbnails`) et aperçu de glisser (`DragPreview`) alignés sur la même
+  technique ; pourcentage de « taille réelle » sur les dimensions natives
+  **non tournées**, angle courant affiché arrondi.
+- **PDF** : `encodeViaCanvas` réencode aux pixels cibles de la boîte
+  englobante tournée (l'image non tournée y est dessinée, tournée autour du
+  centre) ; `pdf-build.ts` intègre cette image **centrée sur le rectangle
+  dessiné** ; intégration directe (octets d'origine) uniquement à rotation
+  nulle ; la clé de cache d'intégration inclut l'angle.
+- **Tests** : bloc « rotation d'image (angle libre) » réécrit et étendu
+  (`normalizeRotation`, angle libre + quarts de tour, boîte 45° carrée,
+  ajuster avec boîte tournée dans la zone, pixels carrés à 45°, 300 dpi) ;
+  **249 tests au total**.
+- Vérifié dans le navigateur : glisser d'une poignée → image à 45° (rendu,
+  poignées et angle affiché) ; PDF téléchargé = image embarquée **990×990 px**
+  (boîte englobante à la densité affichée), dessinée **centrée** sur 538,6 pt
+  de côté (plein largeur de la zone de contenu A4). `npm run typecheck` ✓,
+  `npm test` **249/249** ✓, `npm run build -w client` ✓.
 
 ## Fait — convertisseur PDF : rotation des images (quarts de tour)
 

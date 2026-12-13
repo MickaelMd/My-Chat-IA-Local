@@ -208,9 +208,14 @@ qui a des routes serveur mais sans conservation).
   `computeImageLayout` ; `pdf-page.ts` : taille/orientation de page), testées
   par le workspace serveur (précédent `tree.test.ts`) : elles servent à la
   fois à la prévisualisation et à la génération du PDF — l'aperçu correspond
-  au PDF final. La **rotation par quarts de tour** (0/90/180/270°) est
-  intégrée partout : dimensions natives permutées à 90°/270°, pixels cibles
-  et PDF tournés (la rotation est intégrée aux pixels via canvas).
+  au PDF final. La **rotation libre à la souris** (angle quelconque, poignées
+  de rotation hors des coins, aimantation aux quarts de tour à ±4°, boutons
+  ±90° conservés) est intégrée partout : le rectangle dessiné porte les
+  dimensions **non tournées** et tourne via CSS autour de son centre ; les
+  modes « ajuster »/« remplir » échellent sur la boîte englobante **tournée**
+  (`rotatedBounds`) ; pixels cibles = boîte tournée à la densité affichée ;
+  PDF avec la rotation **intégrée aux pixels via canvas**, l'image tournée
+  centrée sur sa boîte englobante.
 - Poids estimé = génération réelle du PDF en mémoire (debounce 500 ms) ;
   téléchargement **uniquement au clic**, aucune pop-up.
 - **Alléger le PDF au choix** (comme le panneau qualité du convertisseur

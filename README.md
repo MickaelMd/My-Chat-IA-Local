@@ -189,8 +189,9 @@ npm run dev
   ordre de superposition réglable « premier plan / arrière-plan »), ailleurs
   une page par image ; formats A3/A4/A5/Letter/Legal/taille de l'image,
   orientation globale **ou par page**, marges, fond ; déplacement,
-  redimensionnement et **rotation par quarts de tour** des images sur
-  l'aperçu ; miniatures réordonnables ; « alléger le pdf » (résolution
+  redimensionnement et **rotation libre des images à la souris** (poignées
+  de rotation hors des coins, angle quelconque, aimantation aux quarts de
+  tour ; boutons ±90° conservés) sur l'aperçu ; miniatures réordonnables ; « alléger le pdf » (résolution
   maximale, qualité JPEG, préréglages impression/équilibré/allégé) ; poids
   estimé par génération réelle ; téléchargement uniquement au clic. L'aperçu
   utilise la même fonction pure de mise en page que la génération (`shared/`).

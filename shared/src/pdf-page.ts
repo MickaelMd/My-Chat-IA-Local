@@ -72,18 +72,46 @@ export const PX_TO_PT = 72 / 96;
 export const DEFAULT_PAGE: PageSizePt = PDF_PAGE_SIZES.a4;
 
 /**
- * Dimensions natives de l'image en points, **après rotation** (90°/270° :
- * largeur et hauteur permutées). Sert au format « taille de l'image », à
+ * Boîte englobante axis-aligned d'un rectangle de `width` × `height` points
+ * tourné de `degrees` (sens horaire) : w·|cos| + h·|sin| × w·|sin| + h·|cos|.
+ * À 90°/270° les dimensions sont permutées ; à 45° la boîte est un carré.
+ */
+export function rotatedBounds(
+  width: number,
+  height: number,
+  degrees: number,
+): PageSizePt {
+  const normalized = ((degrees % 360) + 360) % 360;
+  const snapped = Math.round(normalized / 90) * 90;
+  if (Math.abs(normalized - snapped) < 1e-9) {
+    // Quart de tour exact : permutation sans bruit flottant (la trigonométrie
+    // de cos(π/2) laisserait des résidus ~1e-14 dans les dimensions de page).
+    return snapped % 180 === 0
+      ? { width, height }
+      : { width: height, height: width };
+  }
+  const rad = (normalized * Math.PI) / 180;
+  const c = Math.abs(Math.cos(rad));
+  const s = Math.abs(Math.sin(rad));
+  return {
+    width: width * c + height * s,
+    height: width * s + height * c,
+  };
+}
+
+/**
+ * Dimensions natives de l'image en points, **après rotation** (boîte
+ * englobante de l'image tournée). Sert au format « taille de l'image », à
  * l'orientation « auto » et aux modes de taille de `computeImageLayout`.
  */
 export function rotatedNativeSize(
   image: Pick<ImagePlacement, "sourceWidth" | "sourceHeight" | "rotation">,
 ): PageSizePt {
-  const width = image.sourceWidth * PX_TO_PT;
-  const height = image.sourceHeight * PX_TO_PT;
-  return image.rotation % 180 === 0
-    ? { width, height }
-    : { width: height, height: width };
+  return rotatedBounds(
+    image.sourceWidth * PX_TO_PT,
+    image.sourceHeight * PX_TO_PT,
+    image.rotation,
+  );
 }
 
 /**

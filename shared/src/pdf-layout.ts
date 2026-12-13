@@ -12,7 +12,8 @@
 
 import {
   MM_TO_PT,
-  rotatedNativeSize,
+  PX_TO_PT,
+  rotatedBounds,
   resolvePdfPageSize,
   type PageSizePt,
   type PdfDocumentSettings,
@@ -27,8 +28,12 @@ import {
  */
 export type ImageFitMode = "fit" | "fill" | "actual" | "custom";
 
-/** Rotation d'une image, en degrés dans le sens horaire (quarts de tour). */
-export type ImageRotation = 0 | 90 | 180 | 270;
+/**
+ * Rotation d'une image : **angle libre en degrés, sens horaire**, normalisé
+ * dans [0, 360) (`normalizeRotation`). Les boutons « ±90° » ajoutent simplement
+ * un quart de tour à l'angle courant ; la poignée de rotation le règle librement.
+ */
+export type ImageRotation = number;
 
 /**
  * Entrée « image placée » : uniquement des saisies utilisateur (dimensions
@@ -50,9 +55,12 @@ export interface ImagePlacement {
   /** Décalage vertical en points vs la position par défaut du mode. */
   offsetY: number;
   /**
-   * Rotation en degrés (quarts de tour, sens horaire). Appliquée partout —
-   * aperçu, pixels cibles de réencodage et PDF — par la fonction pure :
-   * l'aperçu correspond toujours au PDF final.
+   * Rotation en degrés (angle libre, sens horaire, [0, 360)). Appliquée
+   * partout — aperçu, pixels cibles de réencodage et PDF — par la fonction
+   * pure : l'aperçu correspond toujours au PDF final. Le rectangle dessiné
+   * (`ImageLayout.rect`) est la boîte **non tournée** ; la boîte englobante
+   * tournée sert à la page (« taille de l'image », orientation « auto ») et
+   * aux pixels cibles.
    */
   rotation: ImageRotation;
 }
@@ -77,30 +85,34 @@ export interface ImageLayout {
   targetHeight: number;
 }
 
-/** Rotations disponibles, dans l'ordre du cycle horaire. */
-const IMAGE_ROTATIONS: readonly ImageRotation[] = [0, 90, 180, 270];
+/** Normalise un angle (degrés) dans [0, 360) — tolère négatifs et > 360. */
+export function normalizeRotation(degrees: number): ImageRotation {
+  return ((degrees % 360) + 360) % 360;
+}
 
 /**
- * Rotation suivante d'une image : `degrees` = 90 (sens horaire) ou -90 (sens
- * antihoraire). Cycle horaire : 0 → 90 → 180 → 270 → 0.
+ * Rotation d'un quart de tour : `degrees` = 90 (sens horaire) ou -90 (sens
+ * antihoraire), ajoutés à l'angle courant puis normalisés. Les quarts de tour
+ * restent alignés sur l'angle de départ (45° + 90° = 135°).
  */
 export function rotateImageBy(
   rotation: ImageRotation,
   degrees: 90 | -90,
 ): ImageRotation {
-  const index = IMAGE_ROTATIONS.indexOf(rotation);
-  const delta = degrees === 90 ? 1 : -1;
-  return IMAGE_ROTATIONS[
-    (index + delta + IMAGE_ROTATIONS.length) % IMAGE_ROTATIONS.length
-  ];
+  return normalizeRotation(rotation + degrees);
 }
 
 /**
  * Mise en page d'une image : dimensions de page, rectangle dessiné (points)
  * et pixels cibles de réencodage. **Seule source de vérité** pour la
- * prévisualisation et le PDF. La rotation (quarts de tour) permute les
- * dimensions natives : le rectangle dessiné est toujours celui de l'image
- * **tournée**.
+ * prévisualisation et le PDF.
+ *
+ * Le rectangle dessiné est la boîte **non tournée** (l'aperçu la dessine puis
+ * lui applique une rotation CSS autour de son centre ; le PDF intègre une
+ * image réencodée « boîte englobante tournée », centrée sur le même centre).
+ * Les pixels cibles couvrent la boîte englobante **tournée** (`rotatedBounds`)
+ * à la densité affichée, bornée par la résolution maximale (jamais
+ * d'agrandissement au-delà des pixels sources).
  */
 export function computeImageLayout(
   image: ImagePlacement,
@@ -120,12 +132,14 @@ export function computeImageLayout(
     page.height - marginY - settings.margins.bottom * MM_TO_PT,
   );
 
-  // Dimensions natives après rotation (90°/270° : permutées).
-  const native = rotatedNativeSize(image);
+  // Dimensions natives **non tournées** en points : le rectangle dessiné est
+  // celui de l'image non tournée (la rotation pivot autour de son centre).
+  const nativeWidth = image.sourceWidth * PX_TO_PT;
+  const nativeHeight = image.sourceHeight * PX_TO_PT;
   const { width: drawWidth, height: drawHeight } = drawRect(
     image,
-    native.width,
-    native.height,
+    nativeWidth,
+    nativeHeight,
     contentWidth,
     contentHeight,
   );
@@ -134,29 +148,22 @@ export function computeImageLayout(
   const x = contentX + (contentWidth - drawWidth) / 2 + image.offsetX;
   const y = contentY + (contentHeight - drawHeight) / 2 + image.offsetY;
 
-  // Pixels cibles : au-delà de ce qu'exige la taille affichée, on
-  // rééchantillonne (jamais d'agrandissement au-delà du natif). Source =
-  // dimensions **tournées** (le canvas intègre la rotation : les pixels
-  // cibles sont ceux de l'image telle qu'elle sera intégrée).
-  const sourceWidth =
-    image.rotation % 180 === 0 ? image.sourceWidth : image.sourceHeight;
-  const sourceHeight =
-    image.rotation % 180 === 0 ? image.sourceHeight : image.sourceWidth;
-  let targetWidth: number;
-  let targetHeight: number;
-  if (settings.maxResolution === "original") {
-    targetWidth = sourceWidth;
-    targetHeight = sourceHeight;
-  } else {
-    const needed = settings.maxResolution / 72; // points requis par pixel
-    const scale = Math.min(
-      1,
-      (drawWidth * needed) / sourceWidth,
-      (drawHeight * needed) / sourceHeight,
-    );
-    targetWidth = Math.max(1, Math.round(sourceWidth * scale));
-    targetHeight = Math.max(1, Math.round(sourceHeight * scale));
-  }
+  // Pixels cibles : boîte englobante tournée, à la densité affichée
+  // (pixels sources par point dessinés — à 0°/90°/180°/270° cela redonne
+  // exactement les pixels sources, jamais au-delà), bornée par la
+  // résolution maximale.
+  const bounds = rotatedBounds(drawWidth, drawHeight, image.rotation);
+  const needed =
+    settings.maxResolution === "original"
+      ? Number.POSITIVE_INFINITY
+      : settings.maxResolution / 72;
+  const density = Math.min(
+    image.sourceWidth / Math.max(1, drawWidth),
+    image.sourceHeight / Math.max(1, drawHeight),
+    needed,
+  );
+  const targetWidth = Math.max(1, Math.round(bounds.width * density));
+  const targetHeight = Math.max(1, Math.round(bounds.height * density));
 
   return {
     page,
@@ -166,8 +173,11 @@ export function computeImageLayout(
   };
 }
 
-/** Rectangle dessiné selon le mode de taille, avant décalage. Les
- * dimensions natives reçues sont déjà celles de l'image **tournée**. */
+/** Rectangle dessiné selon le mode de taille, avant décalage. Dimensions
+ * natives **non tournées** (la rotation pivot autour du centre, elle ne
+ * modifie pas les dimensions dessinées). « ajuster » et « remplir » échellent
+ * sur la **boîte englobante tournée** : l'image tournée entière tient dans la
+ * zone (respectivement la couvre), quel que soit l'angle. */
 function drawRect(
   image: ImagePlacement,
   nativeWidth: number,
@@ -175,17 +185,18 @@ function drawRect(
   contentWidth: number,
   contentHeight: number,
 ): { width: number; height: number } {
+  const bounds = rotatedBounds(nativeWidth, nativeHeight, image.rotation);
   const fitScale = Math.min(
-    contentWidth / nativeWidth,
-    contentHeight / nativeHeight,
+    contentWidth / bounds.width,
+    contentHeight / bounds.height,
   );
   switch (image.fitMode) {
     case "fit":
       return { width: nativeWidth * fitScale, height: nativeHeight * fitScale };
     case "fill": {
       const fillScale = Math.max(
-        contentWidth / nativeWidth,
-        contentHeight / nativeHeight,
+        contentWidth / bounds.width,
+        contentHeight / bounds.height,
       );
       return {
         width: nativeWidth * fillScale,

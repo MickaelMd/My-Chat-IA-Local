@@ -12,8 +12,10 @@ import {
   PX_TO_PT,
   computeImageLayout,
   pdfFileName,
+  normalizeRotation,
   resolvePdfPageSize,
   rotateImageBy,
+  rotatedBounds,
   rotatedNativeSize,
   type ImagePlacement,
   type PdfDocumentSettings,
@@ -212,7 +214,7 @@ describe("computeImageLayout — pixels cibles de réencodage", () => {
   });
 });
 
-describe("rotation d'image (quarts de tour)", () => {
+describe("rotation d'image (angle libre)", () => {
   it("rotateImageBy : cycle horaire 0 → 90 → 180 → 270 → 0", () => {
     expect(rotateImageBy(0, 90)).toBe(90);
     expect(rotateImageBy(90, 90)).toBe(180);
@@ -227,8 +229,22 @@ describe("rotation d'image (quarts de tour)", () => {
     expect(rotateImageBy(90, -90)).toBe(0);
   });
 
+  it("rotateImageBy : angle libre conservé (45° + 90° = 135°, bornes [0, 360))", () => {
+    expect(rotateImageBy(45, 90)).toBe(135);
+    expect(rotateImageBy(45, -90)).toBe(315);
+    expect(rotateImageBy(350, 90)).toBe(80);
+    expect(rotateImageBy(-10, 90)).toBe(80);
+  });
+
+  it("normalizeRotation : ramène dans [0, 360)", () => {
+    expect(normalizeRotation(-90)).toBe(270);
+    expect(normalizeRotation(360)).toBe(0);
+    expect(normalizeRotation(720)).toBe(0);
+    expect(normalizeRotation(45.5)).toBeCloseTo(45.5);
+  });
+
   it("rotatedNativeSize : 90°/270° permutent les dimensions natives", () => {
-    expect(rotatedNativeSize(placement())).toEqual({
+    expect(rotatedNativeSize(placement({ rotation: 0 }))).toEqual({
       width: 960 * PX_TO_PT,
       height: 540 * PX_TO_PT,
     });
@@ -246,22 +262,32 @@ describe("rotation d'image (quarts de tour)", () => {
     });
   });
 
-  it("ajuster : 90° redessine ajusté à l'image tournée, centre conservé", () => {
+  it("rotatedNativeSize : 45° donne une boîte englobante carrée", () => {
+    const size = rotatedNativeSize(placement({ rotation: 45 }));
+    // (960 + 540) px × cos 45° dans les deux dimensions.
+    const attendu = (960 + 540) * PX_TO_PT * Math.cos(Math.PI / 4);
+    expect(size.width).toBeCloseTo(attendu);
+    expect(size.height).toBeCloseTo(attendu);
+  });
+
+  it("ajuster : l'image tournée entière tient dans la zone, rectangle centré", () => {
     const droit = computeImageLayout(placement(), settings());
     const tourne = computeImageLayout(placement({ rotation: 90 }), settings());
     const contentWidth = droit.page.width - 2 * 10 * MM_TO_PT;
     const contentHeight = droit.page.height - 2 * 10 * MM_TO_PT;
-    // Ratio permuté (native tournée 405×720 pt), ajustée dans la zone :
-    // elle touche un des bords de la zone de contenu.
+    // Le rectangle dessiné reste non tourné (ratio source 16:9)…
     expect(tourne.rect.width / tourne.rect.height).toBeCloseTo(
-      (540 * PX_TO_PT) / (960 * PX_TO_PT),
+      (960 * PX_TO_PT) / (540 * PX_TO_PT),
     );
-    expect(tourne.rect.width).toBeLessThanOrEqual(contentWidth + 0.01);
-    expect(tourne.rect.height).toBeLessThanOrEqual(contentHeight + 0.01);
+    // …et sa boîte englobante tournée (permutée à 90°) tient dans la zone de
+    // contenu, en touchant un de ses bords.
+    const bounds = rotatedBounds(tourne.rect.width, tourne.rect.height, 90);
+    expect(bounds.width).toBeLessThanOrEqual(contentWidth + 0.01);
+    expect(bounds.height).toBeLessThanOrEqual(contentHeight + 0.01);
     expect(
       Math.min(
-        Math.abs(tourne.rect.width - contentWidth),
-        Math.abs(tourne.rect.height - contentHeight),
+        Math.abs(bounds.width - contentWidth),
+        Math.abs(bounds.height - contentHeight),
       ),
     ).toBeLessThan(0.01);
     // Les deux rectangles restent centrés dans la zone de contenu.
@@ -273,16 +299,20 @@ describe("rotation d'image (quarts de tour)", () => {
     );
   });
 
-  it("taille réelle : 90° permute les dimensions dessinées", () => {
+  it("taille réelle : le rectangle dessiné est les dimensions natives non tournées", () => {
     const layout = computeImageLayout(
       placement({ fitMode: "actual", rotation: 90 }),
       settings(),
     );
-    expect(layout.rect.width).toBeCloseTo(540 * PX_TO_PT);
-    expect(layout.rect.height).toBeCloseTo(960 * PX_TO_PT);
+    expect(layout.rect.width).toBeCloseTo(960 * PX_TO_PT);
+    expect(layout.rect.height).toBeCloseTo(540 * PX_TO_PT);
+    // La boîte englobante tournée est bien permutée.
+    const bounds = rotatedBounds(layout.rect.width, layout.rect.height, 90);
+    expect(bounds.width).toBeCloseTo(540 * PX_TO_PT);
+    expect(bounds.height).toBeCloseTo(960 * PX_TO_PT);
   });
 
-  it("personnalisée avec une seule dimension : proportions après rotation", () => {
+  it("personnalisée avec une seule dimension : proportions non tournées", () => {
     const layout = computeImageLayout(
       placement({
         fitMode: "custom",
@@ -292,29 +322,47 @@ describe("rotation d'image (quarts de tour)", () => {
       }),
       settings(),
     );
-    // La hauteur suit le ratio **tourné** : 480 × (960/540).
+    // La hauteur suit le ratio source (non tourné) : 480 × (540/960).
     expect(layout.rect.width).toBeCloseTo(480);
-    expect(layout.rect.height).toBeCloseTo(480 * (960 / 540));
+    expect(layout.rect.height).toBeCloseTo(480 * (540 / 960));
   });
 
-  it("« original » : les pixels cibles sont ceux de l'image tournée", () => {
+  it("« original » : les pixels cibles couvrent la boîte tournée", () => {
     const layout = computeImageLayout(placement({ rotation: 90 }), settings());
+    // À 90°, la boîte tournée est permutée : pixels cibles = 540×960.
     expect(layout.targetWidth).toBe(540);
     expect(layout.targetHeight).toBe(960);
   });
 
-  it("300 dpi : rééchantillonnage selon les dimensions tournées", () => {
+  it("45° : pixels cibles carrés couvrant la boîte englobante tournée", () => {
+    const layout = computeImageLayout(placement({ rotation: 45 }), settings());
+    const bounds = rotatedBounds(layout.rect.width, layout.rect.height, 45);
+    expect(layout.targetWidth).toBeCloseTo(layout.targetHeight, 0);
+    // Densité affichée (jamais au-delà des pixels sources) × boîte tournée.
+    const density = Math.min(
+      960 / layout.rect.width,
+      540 / layout.rect.height,
+    );
+    expect(layout.targetWidth).toBeCloseTo(bounds.width * density, 0);
+  });
+
+  it("300 dpi : jamais d'agrandissement au-delà des pixels sources", () => {
     const layout = computeImageLayout(
       placement({ rotation: 90 }),
       settings({ maxResolution: 300 }),
     );
-    // Source tournée 540×960 px ; jamais d'agrandissement au-delà.
     expect(layout.targetWidth).toBeLessThanOrEqual(540);
     expect(layout.targetHeight).toBeLessThanOrEqual(960);
-    const neededWidth = Math.round((layout.rect.width / 72) * 300);
-    const neededHeight = Math.round((layout.rect.height / 72) * 300);
-    expect(layout.targetWidth).toBeCloseTo(Math.min(540, neededWidth), 0);
-    expect(layout.targetHeight).toBeCloseTo(Math.min(960, neededHeight), 0);
+  });
+
+  it("300 dpi : image dessinée petite → rééchantillonnée à la résolution", () => {
+    const layout = computeImageLayout(
+      placement({ fitMode: "custom", customWidth: 100, customHeight: 56.25 }),
+      settings({ maxResolution: 300 }),
+    );
+    // 100 × 56.25 pt à 300 dpi → ≈ 417×234 px (sous les 960×540 sources).
+    expect(layout.targetWidth).toBeCloseTo(Math.round((100 / 72) * 300), 0);
+    expect(layout.targetHeight).toBeCloseTo(Math.round((56.25 / 72) * 300), 0);
   });
 
   it("format « taille de l'image » : la page suit les dimensions tournées", () => {

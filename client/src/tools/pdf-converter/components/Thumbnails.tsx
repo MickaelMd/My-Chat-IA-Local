@@ -81,11 +81,8 @@ export function PageThumbnail({
               image.placement,
               settingsForPage(settings, page),
             );
-            // Rotation : boîte dessinée à sa position sur la page ; à
-            // l'intérieur, boîte non tournée (dimensions permutées pour
-            // 90°/270°), centrée, puis rotation CSS autour du centre.
-            const rotation = image.placement.rotation;
-            const swapped = rotation % 180 !== 0;
+            // Rotation : boîte non tournée à sa position sur la page, puis
+            // rotation CSS autour du centre (même technique que la feuille).
             const rectWidth = layout.rect.width * scale;
             const rectHeight = layout.rect.height * scale;
             return (
@@ -97,21 +94,11 @@ export function PageThumbnail({
                   top: layout.rect.y * scale,
                   width: rectWidth,
                   height: rectHeight,
+                  transform: `rotate(${image.placement.rotation}deg)`,
+                  backgroundImage: `url(${image.previewUrl})`,
+                  backgroundSize: "100% 100%",
                 }}
-              >
-                <span
-                  className="absolute block"
-                  style={{
-                    left: swapped ? (rectWidth - rectHeight) / 2 : 0,
-                    top: swapped ? (rectHeight - rectWidth) / 2 : 0,
-                    width: swapped ? rectHeight : rectWidth,
-                    height: swapped ? rectWidth : rectHeight,
-                    transform: `rotate(${rotation}deg)`,
-                    backgroundImage: `url(${image.previewUrl})`,
-                    backgroundSize: "100% 100%",
-                  }}
-                />
-              </span>
+              />
             );
           })}
         </span>

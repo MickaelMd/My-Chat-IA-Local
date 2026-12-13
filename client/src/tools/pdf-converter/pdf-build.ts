@@ -9,6 +9,7 @@ import { PDFDocument, rgb, type PDFImage, type RGB } from "pdf-lib";
 import {
   computeImageLayout,
   resolvePdfPageSize,
+  rotatedBounds,
   type ImageLayout,
   type PdfDocumentSettings,
 } from "@chat-local/shared";
@@ -58,12 +59,21 @@ export async function buildPdf(
       const layout = computeImageLayout(image.placement, pageSettings);
       const embedded = await embedImage(pdf, image, layout, settings, cache);
       if (embedded === null) continue;
+      // L'image intégrée couvre la boîte englobante **tournée**, centrée sur
+      // le rectangle dessiné (non tourné) : même centre que l'aperçu.
+      const bounds = rotatedBounds(
+        layout.rect.width,
+        layout.rect.height,
+        image.placement.rotation,
+      );
+      const x = layout.rect.x + (layout.rect.width - bounds.width) / 2;
+      const yTop = layout.rect.y + (layout.rect.height - bounds.height) / 2;
       // pdf-lib : origine en bas-gauche ; la mise en page est en haut-gauche.
       pdfPage.drawImage(embedded, {
-        x: layout.rect.x,
-        y: size.height - (layout.rect.y + layout.rect.height),
-        width: layout.rect.width,
-        height: layout.rect.height,
+        x,
+        y: size.height - (yTop + bounds.height),
+        width: bounds.width,
+        height: bounds.height,
       });
     }
   }
@@ -113,10 +123,9 @@ async function embedImage(
   } else {
     const encoded = await encodeViaCanvas(
       image.previewUrl,
-      layout.targetWidth,
-      layout.targetHeight,
+      image,
+      layout,
       settings.jpegQuality,
-      rotation,
     );
     if (encoded === null) return null;
     mime = encoded.mime;

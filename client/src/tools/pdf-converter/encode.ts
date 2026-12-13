@@ -9,8 +9,9 @@
  * Tout est **mémoire** : aucun fichier n'est écrit, rien n'est envoyé.
  */
 
-import type { ImageRotation } from "@chat-local/shared";
+import { rotatedBounds, type ImageLayout } from "@chat-local/shared";
 import { loadImageElement } from "./images";
+import type { PdfImage } from "./types";
 
 /** Résultat d'un encodage : octets + mime pour pdf-lib. */
 export interface EncodedImage {
@@ -33,34 +34,40 @@ export async function originalBytes(file: File): Promise<EncodedImage> {
 }
 
 /**
- * Réencode via canvas aux pixels cibles (`targetWidth` × `targetHeight`),
- * avec la rotation **intégrée aux pixels** (canvas tourné autour de son
- * centre : 90°/270° permutent la boîte dessinée). La transparence est
- * détectée (échantillonnage du canal alpha) : PNG si transparente, JPEG
- * sinon (qualité 1–100).
+ * Réencode via canvas aux pixels cibles de la mise en page (`targetWidth` ×
+ * `targetHeight` = boîte englobante **tournée**), avec la rotation **intégrée
+ * aux pixels** : l'image non tournée (dimensions dessinées du rectangle,
+ * mises à l'échelle du canvas) est dessinée tourné autour du centre, ce qui
+ * remplit exactement la boîte englobante. La transparence est détectée
+ * (échantillonnage du canal alpha) : PNG si transparente, JPEG sinon
+ * (qualité 1–100).
  */
 export async function encodeViaCanvas(
   previewUrl: string,
-  targetWidth: number,
-  targetHeight: number,
+  image: PdfImage,
+  layout: ImageLayout,
   jpegQuality: number,
-  rotation: ImageRotation = 0,
 ): Promise<EncodedImage | null> {
-  const image = await loadImageElement(previewUrl);
-  if (image === null) return null;
+  const element = await loadImageElement(previewUrl);
+  if (element === null) return null;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(targetWidth));
-  canvas.height = Math.max(1, Math.round(targetHeight));
+  canvas.width = Math.max(1, Math.round(layout.targetWidth));
+  canvas.height = Math.max(1, Math.round(layout.targetHeight));
   const context = canvas.getContext("2d");
   if (context === null) return null;
-  // Boîte dessinée avant rotation : permutée pour 90°/270°, sinon identique
-  // au canvas (la rotation autour du centre remplit exactement le canvas).
-  const swapped = rotation % 180 !== 0;
-  const drawWidth = swapped ? canvas.height : canvas.width;
-  const drawHeight = swapped ? canvas.width : canvas.height;
+  // Pixels par point de l'image intégrée : le canvas couvre la boîte
+  // englobante tournée, l'image y est dessinée à ses dimensions non tournées.
+  const bounds = rotatedBounds(
+    layout.rect.width,
+    layout.rect.height,
+    image.placement.rotation,
+  );
+  const pxPerPt = canvas.width / bounds.width;
+  const drawWidth = layout.rect.width * pxPerPt;
+  const drawHeight = layout.rect.height * pxPerPt;
   context.translate(canvas.width / 2, canvas.height / 2);
-  context.rotate((rotation * Math.PI) / 180);
-  context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+  context.rotate((image.placement.rotation * Math.PI) / 180);
+  context.drawImage(element, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
 
   const mime = hasTransparency(context, canvas.width, canvas.height)
     ? "image/png"
