@@ -15,7 +15,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { computeImageLayout, pdfFileName } from "@chat-local/shared";
 import { downloadBlob } from "../converter/downloads";
 import { buildPdf } from "./pdf-build";
-import { imagesOfPage } from "./document-actions";
+import { imagesOfPage, pageOfImage, settingsForPage } from "./document-actions";
 import { usePdfDocument } from "./usePdfDocument";
 import { usePdfDrag } from "./usePdfDrag";
 import { usePdfEstimate } from "./estimate";
@@ -26,6 +26,7 @@ import { SettingsDrawer } from "./components/SettingsDrawer";
 import { ToolHeader } from "./components/ToolHeader";
 import { ImageToolbar } from "./components/ImageToolbar";
 import { DragPreview } from "./components/DragPreview";
+import { EmptyDropZone } from "./components/EmptyDropZone";
 
 export function PdfConverterTool() {
   const api = usePdfDocument();
@@ -54,6 +55,12 @@ export function PdfConverterTool() {
 
   const selectedImage =
     doc.images.find((image) => image.id === selectedImageId) ?? null;
+  // Page de l'image sélectionnée : son orientation (par page ou globale)
+  // pilote la mise en page affichée dans la barre d'outils.
+  const selectedPage =
+    selectedImage === null ? null : pageOfImage(doc, selectedImage.id);
+  const selectedSettings =
+    selectedPage === null ? settings : settingsForPage(settings, selectedPage);
 
   /** « Télécharger le PDF » : génération en mémoire, **uniquement au clic**. */
   const handleDownload = async (): Promise<void> => {
@@ -163,7 +170,7 @@ export function PdfConverterTool() {
         {selectedImage !== null && (
           <ImageToolbar
             image={selectedImage}
-            layout={computeImageLayout(selectedImage.placement, settings)}
+            layout={computeImageLayout(selectedImage.placement, selectedSettings)}
             settings={settings}
             onPlacementChange={(patch) => api.updatePlacement(selectedImage.id, patch)}
             onToggleLock={(locked) => api.setLockAspect(selectedImage.id, locked)}
@@ -180,17 +187,7 @@ export function PdfConverterTool() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-6">
             {doc.pages.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex w-full flex-col items-center gap-1 rounded-[3px] border border-dashed border-border bg-panel px-4 py-16 text-center hover:border-accent"
-              >
-                <span className="font-mono text-xs text-muted">glisser-déposer/</span>
-                <span className="font-mono text-[11px] text-muted">
-                  └── ou cliquer pour choisir, ou coller (Ctrl/Cmd+V) — chaque
-                  image crée sa page
-                </span>
-              </button>
+              <EmptyDropZone onPick={() => fileInputRef.current?.click()} />
             ) : (
               <SortableContext
                 items={doc.pages.map((page) => page.id)}
@@ -223,6 +220,7 @@ export function PdfConverterTool() {
                       onScaleChange={drag.handleScaleChange}
                       onDuplicate={() => api.duplicatePage(page.id)}
                       onRemove={() => api.removePage(page.id)}
+                      onCycleOrientation={() => api.cyclePageOrientation(page.id)}
                     />
                   </div>
                 ))}

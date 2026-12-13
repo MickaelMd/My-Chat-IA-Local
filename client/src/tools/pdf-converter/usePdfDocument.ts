@@ -10,6 +10,7 @@ import type { ImagePlacement, PdfDocumentSettings } from "@chat-local/shared";
 import { decodeFiles } from "./images";
 import { DEFAULT_PDF_SETTINGS } from "./settings";
 import {
+  nextPageOrientation,
   withDuplicatedPage,
   withEmptyPage,
   withImageOnPage,
@@ -19,6 +20,7 @@ import {
   withMovedPage,
   withNewImages,
   withPageForImage,
+  withPageOrientation,
   withPlacement,
   withoutImage,
   withoutPage,
@@ -40,6 +42,8 @@ export interface PdfDocumentApi {
   removePage: (pageId: string) => void;
   duplicatePage: (pageId: string) => void;
   movePage: (fromId: string, toId: string) => void;
+  /** Orientation par page : global → portrait → paysage → global. */
+  cyclePageOrientation: (pageId: string) => void;
   /** Déplace une image vers une page (elle quitte l'ancienne). */
   moveImageToPage: (imageId: string, pageId: string) => void;
   removeImage: (imageId: string) => void;
@@ -117,6 +121,18 @@ export function usePdfDocument(): PdfDocumentApi {
     setDoc((current) => withMovedPage(current, fromId, toId));
   }, []);
 
+  const cyclePageOrientation = useCallback((pageId: string): void => {
+    setDoc((current) => {
+      const page = current.pages.find((item) => item.id === pageId);
+      if (page === undefined) return current;
+      return withPageOrientation(
+        current,
+        pageId,
+        nextPageOrientation(page.orientation),
+      );
+    });
+  }, []);
+
   const moveImageToPage = useCallback((imageId: string, pageId: string): void => {
     setDoc((current) => withImageOnPage(current, imageId, pageId));
   }, []);
@@ -173,6 +189,7 @@ export function usePdfDocument(): PdfDocumentApi {
       removePage,
       duplicatePage,
       movePage,
+      cyclePageOrientation,
       moveImageToPage,
       removeImage,
       updatePlacement,
@@ -195,6 +212,7 @@ export function usePdfDocument(): PdfDocumentApi {
       removePage,
       duplicatePage,
       movePage,
+      cyclePageOrientation,
       moveImageToPage,
       removeImage,
       updatePlacement,

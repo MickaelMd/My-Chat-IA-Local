@@ -13,6 +13,20 @@ de l'assistant **réservée au role play**, envoi « continue » à vide en RP,
 glisser-déposer d'images dans toute la fenêtre (post-phase 06) — restent les
 vérifications humaines listées dans « Reste ».
 
+## Fait — convertisseur PDF : orientation par page
+
+Chaque page porte son propre réglage d'orientation, **en plus du réglage
+global** : le bouton d'orientation (en-tête de feuille) cycle
+`réglage global → portrait → paysage → global`. L'icône suit l'orientation
+effective (rectangle vertical/horizontal) et s'accentue quand la page surcharge
+le global ; l'infobulle précise l'état courant et la prochaine étape.
+Modèle : `PdfPage.orientation` (`null` = suit le global) ; la fonction pure
+`settingsForPage` (`document-actions.ts`) applique la surcharge et sert à la
+fois à la feuille, aux miniatures, à la barre d'outils image, à l'aperçu de
+glisser et à la génération PDF (`pdf-build.ts`) — l'aperçu correspond toujours
+au PDF final. Dupliquer une page copie son orientation. Refactor au passage :
+zone « à vide » extraite dans `EmptyDropZone.tsx` (fichiers < 250 lignes).
+
 ## Fait — convertisseur PDF : miniatures alignées sur les pages (correctif)
 
 Les deux colonnes (miniatures « pages/ » et feuilles « page/ ») dérivaient
@@ -53,7 +67,8 @@ est exploitée **sans changement de modèle de données** :
   `imagesOfPage` vit dans `document-actions.ts`. Toutes les transformations
   restent des fonctions pures ; tous les fichiers < 250 lignes.
 - **Reste (facultatif, spec phase 17)** : réglages par page (fond, marges
-  surclassables par page) — les réglages restent globaux au document.
+  surclassables par page) — l'orientation est devenue par page (section
+  suivante) ; le fond et les marges restent globaux au document.
 - Vérifié : `npm run typecheck` et `npm test` passent (234 tests ; la
   fonction pure shared n'évolue pas).
 

@@ -12,6 +12,7 @@ import {
   resolvePdfPageSize,
   type PdfDocumentSettings,
 } from "@chat-local/shared";
+import { settingsForPage } from "../document-actions";
 import type { PdfDocument } from "../types";
 
 interface PageThumbnailProps {
@@ -37,7 +38,7 @@ export function PageThumbnail({
   const images = page.imageIds
     .map((id) => doc.images.find((image) => image.id === id))
     .filter((image): image is NonNullable<typeof image> => image !== undefined);
-  const pageSize = resolvePdfPageSize(settings, images[0] ?? null);
+  const pageSize = resolvePdfPageSize(settingsForPage(settings, page), images[0] ?? null);
   const thumbWidth = 72;
   const scale = thumbWidth / pageSize.width;
 
@@ -71,7 +72,10 @@ export function PageThumbnail({
           }}
         >
           {images.map((image) => {
-            const layout = computeImageLayout(image.placement, settings);
+            const layout = computeImageLayout(
+              image.placement,
+              settingsForPage(settings, page),
+            );
             return (
               <span
                 key={image.id}

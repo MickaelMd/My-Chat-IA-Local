@@ -14,8 +14,11 @@ import {
   resolvePdfPageSize,
   type ImagePlacement,
   type PdfDocumentSettings,
+  type PdfOrientation,
+  type PageSizePt,
 } from "@chat-local/shared";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, RectangleHorizontal, RectangleVertical, Trash2 } from "lucide-react";
+import { settingsForPage } from "../document-actions";
 import { ImageLayer } from "./ImageLayer";
 import type { PdfImage, PdfPage } from "../types";
 
@@ -34,6 +37,8 @@ interface PageSheetProps {
   onScaleChange: (pageId: string, scale: number) => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  /** Cycle l'orientation de cette page (global → portrait → paysage). */
+  onCycleOrientation: () => void;
 }
 
 /** Largeur maximale de la feuille en pixels (les pages s'adaptent en dessous). */
@@ -51,6 +56,7 @@ export function PageSheet({
   onScaleChange,
   onDuplicate,
   onRemove,
+  onCycleOrientation,
 }: PageSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -59,7 +65,9 @@ export function PageSheet({
     data: { kind: "page", pageId: page.id },
   });
   const firstImage = images[0] ?? null;
-  const pageSize = resolvePdfPageSize(settings, firstImage);
+  // Orientation par page : surcharge locale sinon réglage global.
+  const pageSettings = settingsForPage(settings, page);
+  const pageSize = resolvePdfPageSize(pageSettings, firstImage);
 
   // Mesure de la largeur rendue → facteur d'échelle points → pixels
   // (signalé au parent pour la conversion des décalages au déposage).
@@ -98,6 +106,23 @@ export function PageSheet({
       <div className="flex items-center justify-between px-0.5">
         <span className="font-mono text-[11px] text-muted">page/</span>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onCycleOrientation}
+            title={orientationTitle(pageSize, page.orientation)}
+            aria-label={orientationTitle(pageSize, page.orientation)}
+            className={
+              page.orientation === null
+                ? "rounded-[3px] bg-raised p-1 text-muted hover:text-accent"
+                : "rounded-[3px] bg-raised p-1 text-accent"
+            }
+          >
+            {pageSize.width > pageSize.height ? (
+              <RectangleHorizontal size={12} aria-hidden />
+            ) : (
+              <RectangleVertical size={12} aria-hidden />
+            )}
+          </button>
           <button
             type="button"
             onClick={onDuplicate}
@@ -151,7 +176,7 @@ export function PageSheet({
           <ImageLayer
             key={image.id}
             image={image}
-            layout={computeImageLayout(image.placement, settings)}
+            layout={computeImageLayout(image.placement, pageSettings)}
             scale={scale}
             selected={selectedImageId === image.id}
             onSelect={() => onSelectImage(image.id)}
@@ -166,4 +191,19 @@ export function PageSheet({
       </div>
     </div>
   );
+}
+
+/** Infobulle du bouton d'orientation par page (état courant + prochaine). */
+function orientationTitle(
+  pageSize: PageSizePt,
+  orientation: PdfOrientation | null,
+): string {
+  const effective = pageSize.width > pageSize.height ? "paysage" : "portrait";
+  if (orientation === null) {
+    return `Orientation : réglage global (${effective}) — cliquer : portrait`;
+  }
+  if (orientation === "portrait") {
+    return "Orientation : portrait (cette page) — cliquer : paysage";
+  }
+  return "Orientation : paysage (cette page) — cliquer : réglage global";
 }

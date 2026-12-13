@@ -188,7 +188,8 @@ npm run dev
   fichiers **sur une page les empile toutes dessus** (multi-images par page,
   ordre de superposition réglable « premier plan / arrière-plan »), ailleurs
   une page par image ; formats A3/A4/A5/Letter/Legal/taille de l'image,
-  orientation, marges, fond ; déplacement et redimensionnement des images sur
+  orientation globale **ou par page**, marges, fond ; déplacement et
+  redimensionnement des images sur
   l'aperçu ; miniatures réordonnables ; « alléger le pdf » (résolution
   maximale, qualité JPEG, préréglages impression/équilibré/allégé) ; poids
   estimé par génération réelle ; téléchargement uniquement au clic. L'aperçu

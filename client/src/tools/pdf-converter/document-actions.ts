@@ -7,7 +7,11 @@
  */
 
 import { newId } from "../converter/logic";
-import type { ImagePlacement } from "@chat-local/shared";
+import type {
+  ImagePlacement,
+  PdfDocumentSettings,
+  PdfOrientation,
+} from "@chat-local/shared";
 import type { PdfDocument, PdfImage, PdfPage } from "./types";
 
 /** Ajoute des images, chacune sur sa nouvelle page. */
@@ -19,6 +23,7 @@ export function withNewImages(
   const pages: PdfPage[] = images.map((image) => ({
     id: newId(),
     imageIds: [image.id],
+    orientation: null,
   }));
   return {
     pages: [...doc.pages, ...pages],
@@ -28,7 +33,10 @@ export function withNewImages(
 
 /** Ajoute une page vide en fin de document. */
 export function withEmptyPage(doc: PdfDocument): PdfDocument {
-  return { ...doc, pages: [...doc.pages, { id: newId(), imageIds: [] }] };
+  return {
+    ...doc,
+    pages: [...doc.pages, { id: newId(), imageIds: [], orientation: null }],
+  };
 }
 
 /** Déplace une image vers une toute nouvelle page (déposer sur « nouvelle page »). */
@@ -43,7 +51,7 @@ export function withPageForImage(
         ...page,
         imageIds: page.imageIds.filter((id) => id !== imageId),
       })),
-      { id: newId(), imageIds: [imageId] },
+      { id: newId(), imageIds: [imageId], orientation: null },
     ],
   };
 }
@@ -69,6 +77,7 @@ export function withDuplicatedPage(
   pages.splice(index + 1, 0, {
     id: newId(),
     imageIds: [...doc.pages[index].imageIds],
+    orientation: doc.pages[index].orientation,
   });
   return { ...doc, pages };
 }
@@ -199,4 +208,47 @@ export function imagesOfPage(doc: PdfDocument, pageId: string): PdfImage[] {
   return page.imageIds
     .map((id) => doc.images.find((image) => image.id === id))
     .filter((image): image is PdfImage => image !== undefined);
+}
+
+/** Cycle d'orientation par page : global → portrait → paysage → global. */
+export function nextPageOrientation(
+  current: PdfOrientation | null,
+): PdfOrientation | null {
+  if (current === null) return "portrait";
+  if (current === "portrait") return "landscape";
+  return null;
+}
+
+/** Fixe (ou réinitialise à `null`) l'orientation d'une page. */
+export function withPageOrientation(
+  doc: PdfDocument,
+  pageId: string,
+  orientation: PdfOrientation | null,
+): PdfDocument {
+  return {
+    ...doc,
+    pages: doc.pages.map((page) =>
+      page.id === pageId ? { ...page, orientation } : page,
+    ),
+  };
+}
+
+/**
+ * Réglages appliqués à une page : surcharge d'orientation par page si
+ * renseignée, sinon le réglage global. Sert à la feuille, aux miniatures et
+ * à la génération du PDF — l'aperçu correspond toujours au PDF final.
+ */
+export function settingsForPage(
+  settings: PdfDocumentSettings,
+  page: Pick<PdfPage, "orientation">,
+): PdfDocumentSettings {
+  return {
+    ...settings,
+    orientation: page.orientation ?? settings.orientation,
+  };
+}
+
+/** Page contenant une image, sinon `null`. */
+export function pageOfImage(doc: PdfDocument, imageId: string): PdfPage | null {
+  return doc.pages.find((page) => page.imageIds.includes(imageId)) ?? null;
 }

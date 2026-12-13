@@ -13,6 +13,7 @@ import {
   type PdfDocumentSettings,
 } from "@chat-local/shared";
 import { encodeViaCanvas, isDirectlyEmbeddable, originalBytes } from "./encode";
+import { settingsForPage } from "./document-actions";
 import type { PdfDocument, PdfImage } from "./types";
 
 /** Cache d'images intégrées (même image + mêmes pixels cibles = une seule fois). */
@@ -32,9 +33,11 @@ export async function buildPdf(
   const cache: EmbedCache = new Map();
 
   for (const page of doc.pages) {
+    // Orientation par page : surcharge locale sinon réglage global.
+    const pageSettings = settingsForPage(settings, page);
     const first =
       page.imageIds.length > 0 ? findImage(doc, page.imageIds[0]) : null;
-    const size = resolvePdfPageSize(settings, first);
+    const size = resolvePdfPageSize(pageSettings, first);
     const pdfPage = pdf.addPage([size.width, size.height]);
     pdfPage.drawRectangle({
       x: 0,
@@ -47,7 +50,7 @@ export async function buildPdf(
     for (const imageId of page.imageIds) {
       const image = findImage(doc, imageId);
       if (image === null) continue;
-      const layout = computeImageLayout(image.placement, settings);
+      const layout = computeImageLayout(image.placement, pageSettings);
       const embedded = await embedImage(pdf, image, layout, settings, cache);
       if (embedded === null) continue;
       // pdf-lib : origine en bas-gauche ; la mise en page est en haut-gauche.

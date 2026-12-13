@@ -7,6 +7,7 @@
  */
 
 import { computeImageLayout, type PdfDocumentSettings } from "@chat-local/shared";
+import { settingsForPage } from "../document-actions";
 import type { PdfDocument } from "../types";
 
 interface DragPreviewProps {
@@ -22,7 +23,10 @@ export function DragPreview({ doc, settings, imageId, getScale }: DragPreviewPro
   if (image === undefined) return null;
   const page = doc.pages.find((item) => item.imageIds.includes(imageId));
   const scale = page === undefined ? 1 : getScale(page.id);
-  const layout = computeImageLayout(image.placement, settings);
+  const layout = computeImageLayout(
+    image.placement,
+    page === undefined ? settings : settingsForPage(settings, page),
+  );
   const objectFit =
     image.placement.fitMode === "fill"
       ? "cover"

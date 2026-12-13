@@ -5,7 +5,7 @@
  * dans `@chat-local/shared` (fonction pure unique, aperçu = PDF final).
  */
 
-import type { ImagePlacement } from "@chat-local/shared";
+import type { ImagePlacement, PdfOrientation } from "@chat-local/shared";
 
 /** Une image ajoutée à l'outil (placement utilisateur + fichier source). */
 export interface PdfImage {
@@ -30,6 +30,8 @@ export interface PdfImage {
 export interface PdfPage {
   id: string;
   imageIds: string[];
+  /** Surcharge d'orientation **par page** ; `null` = suit le réglage global. */
+  orientation: PdfOrientation | null;
 }
 
 /** Document complet : pages + images (référencées par id). */
