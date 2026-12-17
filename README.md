@@ -60,8 +60,8 @@ scripts/   scripts npm (aucun script bash/PowerShell : multiplateforme)
 ## Installation
 
 ```
-git clone https://github.com/MickaelMd/Qwen-GPT-Local.git
-cd Qwen-GPT-Local
+git clone https://github.com/MickaelMd/My-Chat-IA-Local.git
+cd My-Chat-IA-Local
 npm install
 ```
 
