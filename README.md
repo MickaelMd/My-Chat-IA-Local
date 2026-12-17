@@ -1,4 +1,4 @@
-# Qwen-GPT-Local
+# My-Chat-Ia-Local
 
 Un clone de ChatGPT **100 % local** branché sur un modèle servi par [llama.cpp](https://github.com/ggml-org/llama.cpp) (API compatible OpenAI). Vos conversations, vos images et vos personnages ne quittent **jamais** votre machine : aucun CDN, aucune télémétrie, tout fonctionne hors ligne une fois les dépendances installées.
 
